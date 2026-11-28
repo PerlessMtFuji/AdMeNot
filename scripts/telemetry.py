@@ -17,6 +17,7 @@ from collections.abc import Sequence
 
 from reports import ReportsError, Run, _safe, run_sql
 
+_CELL = re.compile(r"[\t\r\n]")
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
@@ -112,13 +113,15 @@ def fields_query(days: int, type_: str, by: str) -> str:
         "WITH leaves AS ("
         f"SELECT {_GROUP_SQL[by]} AS grp, e.type AS type, e.install AS install, "
         f"CASE WHEN typeof(j.key) = 'integer' THEN replace(substr(j.path, 3), '\"', '') || '[]' ELSE {rest} END AS field, "
-        "j.type AS jtype, j.atom AS atom FROM events e, json_tree(e.body) j "
-        f"WHERE {kind} AND e.{_since(days)} AND j.type NOT IN ('object', 'array') AND {top} NOT IN ({skip})) "
+        "j.type AS jtype, CASE WHEN j.type IN ('object', 'array') THEN j.value ELSE j.atom END AS atom "
+        f"FROM events e, json_tree(e.body) j WHERE {kind} AND e.{_since(days)} "
+        # Pusta lista/słownik (`errors: []` po udanej naprawie) nie ma liści — pokazujemy ją jako `[]`/`{}`.
+        f"AND (j.type NOT IN ('object', 'array') OR j.value IN ('[]', '{{}}')) AND {top} NOT IN ({skip})) "
         "SELECT grp, type, field, NULL AS value, COUNT(*) AS events, COUNT(DISTINCT install) AS installs, "
         "SUM(atom) AS sum, MIN(atom) AS min, MAX(atom) AS max, ROUND(AVG(atom), 1) AS avg "
         "FROM leaves WHERE jtype IN ('integer', 'real') GROUP BY grp, type, field "
         "UNION ALL "
-        "SELECT grp, type, field, CASE WHEN jtype = 'text' THEN atom ELSE jtype END AS value, "
+        "SELECT grp, type, field, CASE WHEN jtype IN ('text', 'object', 'array') THEN atom ELSE jtype END AS value, "
         "COUNT(*), COUNT(DISTINCT install), NULL, NULL, NULL, NULL "
         "FROM leaves WHERE jtype NOT IN ('integer', 'real') GROUP BY grp, type, field, value "
         "ORDER BY grp, type, field, value")
@@ -129,8 +132,8 @@ def _print(rows: list[dict]) -> None:
         print("Brak danych.")
         return
     print("\t".join(rows[0]))
-    for r in rows:
-        print(_safe("\t".join("" if v is None else str(v) for v in r.values())))
+    for r in rows:  # tabulator/nowa linia z obcej instalacji nie może przesunąć kolumn ani dodać wiersza
+        print("\t".join(_CELL.sub(" ", _safe("" if v is None else v)) for v in r.values()))
 
 
 def _days(text: str) -> int:

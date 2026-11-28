@@ -161,3 +161,14 @@ def test_fields_command_defaults_and_rejects_unknown_type(script):
     assert script.main(["fields", "all"], run=run) == 0 and "-90 days" in run.sql[0]
     with pytest.raises(SystemExit):
         script.main(["fields", "nope"], run=Wrangler([]))
+
+
+def test_fields_keeps_empty_lists_and_dicts(script):
+    rows = _fields(_db({"type": "repair", "errors": []}, {"type": "explorer", "errors": {}}), script)
+    got = {(r["type"], r["field"], r["value"]): r["events"] for r in rows}
+    assert got[("repair", "errors", "[]")] == 1 and got[("explorer", "errors", "{}")] == 1
+
+
+def test_print_keeps_one_row_per_record(script, capsys):
+    script._print([{"field": "os", "value": "Win\tfake\nrow\r"}])
+    assert capsys.readouterr().out.splitlines() == ["field\tvalue", "os\tWin fake row"]
