@@ -90,3 +90,60 @@ def test_manual_mode_is_not_left_and_blind_picks_not_flagged_are_missed(script):
     db = _db(manual, repair)
     assert list(db.execute(script.QUERIES["left"](30))) == []  # ukryte werdykty to nie przeoczenia serwisanta
     assert [r[0] for r in db.execute(script.QUERIES["missed"](30))] == ["g.g"]  # f.f było w skanie
+
+
+DEVICE = {"device": {"manufacturer": "OPPO", "model": "CPH2483", "android": "14"}}
+
+
+def _fields(db, script, type_="all", by="none"):
+    cur = db.execute(script.fields_query(30, type_, by))
+    names = [c[0] for c in cur.description]
+    return [dict(zip(names, r)) for r in cur.fetchall()]
+
+
+def test_fields_aggregates_numbers(script):
+    rows = _fields(_db({"type": "explorer", "seconds": 10, "mb_s": 30},
+                       {"type": "explorer", "seconds": 30, "mb_s": None}), script, "explorer")
+    sec = next(r for r in rows if r["field"] == "seconds")
+    assert (sec["value"], sec["events"], sec["installs"], sec["sum"], sec["min"], sec["max"], sec["avg"]) \
+        == (None, 2, 1, 40, 10, 30, 20.0)
+    mb = [r for r in rows if r["field"] == "mb_s"]
+    assert {(r["value"], r["events"]) for r in mb} == {(None, 1), ("null", 1)}  # liczba albo brak pomiaru
+
+
+def test_fields_counts_text_and_flags(script):
+    rows = _fields(_db({"type": "transfer_report", "status": "ok", "whatsapp_restored": True},
+                       {"type": "transfer_report", "status": "ok", "whatsapp_restored": False}),
+                   script, "transfer_report")
+    got = {(r["field"], r["value"]): r["events"] for r in rows}
+    assert got[("status", "ok")] == 2
+    assert got[("whatsapp_restored", "true")] == 1 and got[("whatsapp_restored", "false")] == 1
+    assert all(r["sum"] is None for r in rows if r["field"] == "whatsapp_restored")  # flaga to nie liczba
+
+
+def test_fields_merges_array_items_and_skips_private_paths(script):
+    rows = _fields(_db({"type": "repair", "session": "s1", "errors": ["adb_timeout", "denied"],
+                        "packages": [{"package": "a.a"}], "devices_seen": 2, **DEVICE}), script, "repair")
+    fields = {r["field"] for r in rows}
+    assert {"errors[]", "devices_seen"} <= fields  # pomijanie po segmencie, nie po prefiksie napisu
+    assert not fields & {"install", "type", "t", "session"}
+    assert not any(f.startswith(("device.", "packages")) for f in fields)
+    assert {(r["value"], r["events"]) for r in rows if r["field"] == "errors[]"} \
+        == {("adb_timeout", 1), ("denied", 1)}
+
+
+def test_fields_groups_by_phone_android_app(script):
+    db = _db({"type": "scan", "apps": 5, **DEVICE}, {"type": "start", "mode": "simple"})
+    assert {r["grp"] for r in _fields(db, script, "all", "phone")} == {"OPPO CPH2483", "—"}
+    assert {r["grp"] for r in _fields(db, script, "all", "android")} == {"14", "—"}
+    assert {r["grp"] for r in _fields(db, script, "all", "app")} == {"0.9.2"}
+    assert {r["grp"] for r in _fields(db, script, "all", "none")} == {"*"}
+    assert {r["type"] for r in _fields(db, script)} == {"scan", "start"}
+    assert {r["type"] for r in _fields(db, script, "start")} == {"start"}
+
+
+def test_fields_query_rejects_unknown_values(script):
+    with pytest.raises(ValueError):
+        script.fields_query(30, "scan'; DROP TABLE events; --", "none")
+    with pytest.raises(ValueError):
+        script.fields_query(30, "scan", "model")

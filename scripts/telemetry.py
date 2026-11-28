@@ -79,6 +79,48 @@ QUERIES = {
 }
 
 
+TYPES = ("start", "scan", "repair", "undo", "transfer_backup", "transfer_restore", "transfer_apps",
+         "transfer_report", "explorer")
+_GROUP_SQL = {
+    "none": "'*'",
+    "phone": "COALESCE(json_extract(e.body, '$.device.manufacturer') || ' ' || "
+             "json_extract(e.body, '$.device.model'), '—')",
+    "android": "COALESCE(json_extract(e.body, '$.device.android'), '—')",
+    "app": "e.app",
+}
+GROUPS = tuple(_GROUP_SQL)
+# Klucze najwyższego poziomu bez widoku `fields`: identyfikatory, klucz podziału i pakiety (własne widoki).
+SKIP = ("install", "type", "t", "session", "device", "packages")
+
+
+def fields_query(days: int, type_: str, by: str) -> str:
+    """Każde pole treści zdarzeń: liczby jako suma/min/max/średnia, reszta jako rozkład wartości."""
+    if type_ not in (*TYPES, "all") or by not in _GROUP_SQL:
+        raise ValueError(f"{type_!r} / {by!r}")
+    kind = "1 = 1" if type_ == "all" else f"e.type = '{type_}'"
+    # Pierwszy segment ścieżki (`$.tel.sms.written` → `tel`, `$.errors[0]` → `errors`); bez LIKE,
+    # bo `_` w nazwach pól to w LIKE dowolny znak.
+    # Nowsze SQLite cytują w `fullkey` klucze spoza [A-Za-z0-9] (`$."apk_stage"`); serwer przyjmuje
+    # tylko znane klucze bez cudzysłowów, więc zdejmujemy je, a nazwa pola zostaje czytelna.
+    rest = "replace(substr(j.fullkey, 3), '\"', '')"
+    top = f"substr({rest}, 1, min(instr({rest} || '.', '.'), instr({rest} || '[', '[')) - 1)"
+    skip = ", ".join(f"'{k}'" for k in SKIP)
+    return (
+        "WITH leaves AS ("
+        f"SELECT {_GROUP_SQL[by]} AS grp, e.type AS type, e.install AS install, "
+        f"CASE WHEN typeof(j.key) = 'integer' THEN replace(substr(j.path, 3), '\"', '') || '[]' ELSE {rest} END AS field, "
+        "j.type AS jtype, j.atom AS atom FROM events e, json_tree(e.body) j "
+        f"WHERE {kind} AND e.{_since(days)} AND j.type NOT IN ('object', 'array') AND {top} NOT IN ({skip})) "
+        "SELECT grp, type, field, NULL AS value, COUNT(*) AS events, COUNT(DISTINCT install) AS installs, "
+        "SUM(atom) AS sum, MIN(atom) AS min, MAX(atom) AS max, ROUND(AVG(atom), 1) AS avg "
+        "FROM leaves WHERE jtype IN ('integer', 'real') GROUP BY grp, type, field "
+        "UNION ALL "
+        "SELECT grp, type, field, CASE WHEN jtype = 'text' THEN atom ELSE jtype END AS value, "
+        "COUNT(*), COUNT(DISTINCT install), NULL, NULL, NULL, NULL "
+        "FROM leaves WHERE jtype NOT IN ('integer', 'real') GROUP BY grp, type, field, value "
+        "ORDER BY grp, type, field, value")
+
+
 def _print(rows: list[dict]) -> None:
     if not rows:
         print("Brak danych.")
