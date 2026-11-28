@@ -1,7 +1,10 @@
-"""Odczyt statystyk użycia z D1 (spec kroku H §8): active | phones | verdicts | packages | missed | delete.
+"""Odczyt statystyk użycia z D1 (spec kroku H §8): active | phones | verdicts | packages | missed | fields | delete.
+
+`fields`: każde pole treści zdarzeń (liczby: suma/min/max/średnia, reszta: rozkład wartości) z
+podziałem `--by phone|android|app`.
 
 Jak `reports.py`: wrangler z `server/node_modules`, zalogowany autor. Do SQL trafiają tylko
-liczba dni (int) i ID instalacji sprawdzony wzorcem.
+liczba dni (int), ID instalacji sprawdzony wzorcem oraz typ i podział z list `TYPES`/`GROUPS`.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from collections.abc import Sequence
 
 from reports import ReportsError, Run, _safe, run_sql
 
+_CELL = re.compile(r"[\t\r\n]")
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
@@ -79,13 +83,57 @@ QUERIES = {
 }
 
 
+TYPES = ("start", "scan", "repair", "undo", "transfer_backup", "transfer_restore", "transfer_apps",
+         "transfer_report", "explorer")
+_GROUP_SQL = {
+    "none": "'*'",
+    "phone": "COALESCE(json_extract(e.body, '$.device.manufacturer') || ' ' || "
+             "json_extract(e.body, '$.device.model'), '—')",
+    "android": "COALESCE(json_extract(e.body, '$.device.android'), '—')",
+    "app": "e.app",
+}
+GROUPS = tuple(_GROUP_SQL)
+# Klucze najwyższego poziomu bez widoku `fields`: identyfikatory, klucz podziału i pakiety (własne widoki).
+SKIP = ("install", "type", "t", "session", "device", "packages")
+
+
+def fields_query(days: int, type_: str, by: str) -> str:
+    """Każde pole treści zdarzeń: liczby jako suma/min/max/średnia, reszta jako rozkład wartości."""
+    if type_ not in (*TYPES, "all") or by not in _GROUP_SQL:
+        raise ValueError(f"{type_!r} / {by!r}")
+    kind = "1 = 1" if type_ == "all" else f"e.type = '{type_}'"
+    # Pierwszy segment ścieżki (`$.tel.sms.written` → `tel`, `$.errors[0]` → `errors`); bez LIKE,
+    # bo `_` w nazwach pól to w LIKE dowolny znak.
+    # Nowsze SQLite cytują w `fullkey` klucze spoza [A-Za-z0-9] (`$."apk_stage"`); serwer przyjmuje
+    # tylko znane klucze bez cudzysłowów, więc zdejmujemy je, a nazwa pola zostaje czytelna.
+    rest = "replace(substr(j.fullkey, 3), '\"', '')"
+    top = f"substr({rest}, 1, min(instr({rest} || '.', '.'), instr({rest} || '[', '[')) - 1)"
+    skip = ", ".join(f"'{k}'" for k in SKIP)
+    return (
+        "WITH leaves AS ("
+        f"SELECT {_GROUP_SQL[by]} AS grp, e.type AS type, e.install AS install, "
+        f"CASE WHEN typeof(j.key) = 'integer' THEN replace(substr(j.path, 3), '\"', '') || '[]' ELSE {rest} END AS field, "
+        "j.type AS jtype, CASE WHEN j.type IN ('object', 'array') THEN j.value ELSE j.atom END AS atom "
+        f"FROM events e, json_tree(e.body) j WHERE {kind} AND e.{_since(days)} "
+        # Pusta lista/słownik (`errors: []` po udanej naprawie) nie ma liści — pokazujemy ją jako `[]`/`{}`.
+        f"AND (j.type NOT IN ('object', 'array') OR j.value IN ('[]', '{{}}')) AND {top} NOT IN ({skip})) "
+        "SELECT grp, type, field, NULL AS value, COUNT(*) AS events, COUNT(DISTINCT install) AS installs, "
+        "SUM(atom) AS sum, MIN(atom) AS min, MAX(atom) AS max, ROUND(AVG(atom), 1) AS avg "
+        "FROM leaves WHERE jtype IN ('integer', 'real') GROUP BY grp, type, field "
+        "UNION ALL "
+        "SELECT grp, type, field, CASE WHEN jtype IN ('text', 'object', 'array') THEN atom ELSE jtype END AS value, "
+        "COUNT(*), COUNT(DISTINCT install), NULL, NULL, NULL, NULL "
+        "FROM leaves WHERE jtype NOT IN ('integer', 'real') GROUP BY grp, type, field, value "
+        "ORDER BY grp, type, field, value")
+
+
 def _print(rows: list[dict]) -> None:
     if not rows:
         print("Brak danych.")
         return
     print("\t".join(rows[0]))
-    for r in rows:
-        print(_safe("\t".join("" if v is None else str(v) for v in r.values())))
+    for r in rows:  # tabulator/nowa linia z obcej instalacji nie może przesunąć kolumn ani dodać wiersza
+        print("\t".join(_CELL.sub(" ", _safe("" if v is None else v)) for v in r.values()))
 
 
 def _days(text: str) -> int:
@@ -105,6 +153,11 @@ def main(argv: Sequence[str] | None = None, run: Run = subprocess.run) -> int:
         p.add_argument("--days", type=_days, default=days)
     sub.choices["packages"].add_argument("--left", action="store_true",
                                          help="oznaczone w skanie, a nieruszone w naprawie")
+    fields = sub.add_parser("fields", help="wszystkie pola zdarzeń: liczby i rozkład wartości")
+    fields.add_argument("type", choices=(*TYPES, "all"))
+    fields.add_argument("--by", choices=GROUPS, default="none",
+                        help="podział: telefon, wersja Androida, wersja AdMeNot")
+    fields.add_argument("--days", type=_days, default=90)
     sub.add_parser("delete").add_argument("install")
     for p in sub.choices.values():
         p.add_argument("--local", action="store_true", help="lokalna D1 z wrangler dev")
@@ -117,6 +170,9 @@ def main(argv: Sequence[str] | None = None, run: Run = subprocess.run) -> int:
             rows = run_sql(f"DELETE FROM events WHERE install = '{args.install}' RETURNING install",
                            args.local, run)
             print(f"Usunięto {len(rows)} zdarzeń.")
+            return 0
+        if args.command == "fields":
+            _print(run_sql(fields_query(args.days, args.type, args.by), args.local, run))
             return 0
         key = "left" if args.command == "packages" and args.left else args.command
         _print(run_sql(QUERIES[key](args.days), args.local, run))
