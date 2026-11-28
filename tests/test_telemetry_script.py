@@ -147,3 +147,17 @@ def test_fields_query_rejects_unknown_values(script):
         script.fields_query(30, "scan'; DROP TABLE events; --", "none")
     with pytest.raises(ValueError):
         script.fields_query(30, "scan", "model")
+
+
+def test_fields_command_runs_and_cleans_output(script, capsys):
+    run = Wrangler([{"grp": "*", "type": "start", "field": "os", "value": "Win\x1b[31m"}])
+    assert script.main(["fields", "start", "--by", "phone", "--days", "7", "--local"], run=run) == 0
+    assert "-7 days" in run.sql[0] and "json_tree" in run.sql[0]
+    assert "\x1b" not in capsys.readouterr().out  # tekst z obcej instalacji bez znaków sterujących
+
+
+def test_fields_command_defaults_and_rejects_unknown_type(script):
+    run = Wrangler([])
+    assert script.main(["fields", "all"], run=run) == 0 and "-90 days" in run.sql[0]
+    with pytest.raises(SystemExit):
+        script.main(["fields", "nope"], run=Wrangler([]))

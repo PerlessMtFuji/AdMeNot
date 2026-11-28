@@ -1,7 +1,10 @@
-"""Odczyt statystyk użycia z D1 (spec kroku H §8): active | phones | verdicts | packages | missed | delete.
+"""Odczyt statystyk użycia z D1 (spec kroku H §8): active | phones | verdicts | packages | missed | fields | delete.
+
+`fields`: każde pole treści zdarzeń (liczby: suma/min/max/średnia, reszta: rozkład wartości) z
+podziałem `--by phone|android|app`.
 
 Jak `reports.py`: wrangler z `server/node_modules`, zalogowany autor. Do SQL trafiają tylko
-liczba dni (int) i ID instalacji sprawdzony wzorcem.
+liczba dni (int), ID instalacji sprawdzony wzorcem oraz typ i podział z list `TYPES`/`GROUPS`.
 """
 
 from __future__ import annotations
@@ -147,6 +150,11 @@ def main(argv: Sequence[str] | None = None, run: Run = subprocess.run) -> int:
         p.add_argument("--days", type=_days, default=days)
     sub.choices["packages"].add_argument("--left", action="store_true",
                                          help="oznaczone w skanie, a nieruszone w naprawie")
+    fields = sub.add_parser("fields", help="wszystkie pola zdarzeń: liczby i rozkład wartości")
+    fields.add_argument("type", choices=(*TYPES, "all"))
+    fields.add_argument("--by", choices=GROUPS, default="none",
+                        help="podział: telefon, wersja Androida, wersja AdMeNot")
+    fields.add_argument("--days", type=_days, default=90)
     sub.add_parser("delete").add_argument("install")
     for p in sub.choices.values():
         p.add_argument("--local", action="store_true", help="lokalna D1 z wrangler dev")
@@ -159,6 +167,9 @@ def main(argv: Sequence[str] | None = None, run: Run = subprocess.run) -> int:
             rows = run_sql(f"DELETE FROM events WHERE install = '{args.install}' RETURNING install",
                            args.local, run)
             print(f"Usunięto {len(rows)} zdarzeń.")
+            return 0
+        if args.command == "fields":
+            _print(run_sql(fields_query(args.days, args.type, args.by), args.local, run))
             return 0
         key = "left" if args.command == "packages" and args.left else args.command
         _print(run_sql(QUERIES[key](args.days), args.local, run))
