@@ -2822,7 +2822,8 @@
        }
       ],
       "donate_reminder": true,
-      "firefox_debugging": false
+      "firefox_debugging": false,
+      "cleanup": null
      }
     ],
     [
@@ -2875,6 +2876,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2888,6 +2890,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2901,6 +2904,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2914,6 +2918,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2927,6 +2932,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2940,6 +2946,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2953,6 +2960,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2966,6 +2974,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2979,6 +2988,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        },
@@ -2992,6 +3002,7 @@
         "status": "done",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "done",
         "error": null
        }
@@ -3708,6 +3719,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3721,6 +3733,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3734,6 +3747,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3747,6 +3761,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3760,6 +3775,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3773,6 +3789,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3786,6 +3803,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3799,6 +3817,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3812,6 +3831,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        },
@@ -3825,6 +3845,7 @@
         "status": "undone",
         "manual_undo": null,
         "site_url": null,
+        "backup_gone": false,
         "status_label": "undone",
         "error": null
        }

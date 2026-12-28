@@ -226,6 +226,22 @@ describe('plan and execution', () => {
     expect(screen.queryByText(SUPPORT)).toBeNull();
   });
 
+  test('the result says once what the cleanup removed, and nothing when there was nothing', async () => {
+    const { bridge } = await app('empty');
+    const MB = 1024 ** 2;
+    const done = async (cleanup: { backups: number; backups_bytes: number; cache_bytes: number } | null | undefined) => {
+      bridge.emit('exec:done', { ...doneWith(false), cleanup });
+      await tick();
+      return screen.queryByText(/^Usunięto/)?.textContent?.trim() ?? null;
+    };
+    expect(await done({ backups: 8, backups_bytes: 640 * MB, cache_bytes: 0 })).toBe('Usunięto kopie aplikacji: 8 (640 MB).');
+    expect(await done({ backups: 0, backups_bytes: 0, cache_bytes: 1.2 * 1024 * MB })).toBe('Usunięto pliki analizy (1,2 GB).');
+    expect(await done({ backups: 1, backups_bytes: 5 * MB, cache_bytes: 20 * MB }))
+      .toBe('Usunięto kopie aplikacji: 1 (5 MB). Usunięto pliki analizy (20 MB).');
+    expect(await done(null)).toBeNull();
+    expect(await done(undefined)).toBeNull(); // starsze nagrania scenariuszy
+  });
+
   test('after a pause the apps never started stay listed in the result', async () => {
     const { s, bridge } = await app('empty');
     const plan = (pkg: string, name: string) => ({ package: pkg, name, level: 'disable' as const,

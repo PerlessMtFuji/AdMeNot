@@ -112,7 +112,7 @@ export class AppState {
     welcome_version: 1, welcome_current: 1, telemetry: false, telemetry_packages: false, telemetry_id: null,
     telemetry_delete_pending: false, donate_reminders: true, apk_mode_default: 'ask',
     transfers_dir: null, transfer_keep_days: 7, transfer_apps_default: true, verify_copies: false,
-    explorer_hidden: false, explorer_dest_mode: 'last', explorer_dest_fixed: null, report_open: true,
+    explorer_hidden: false, explorer_dest_mode: 'last', explorer_dest_fixed: null, report_open: true, backup_keep_days: null,
     explorer_recent_phones: 0 });
   settingsLoaded = $state(false);  // ekran powitalny dopiero po odczycie ustawień
   /** Ostatnio otwarta kategoria Ustawień — pamiętana do zamknięcia okna. */

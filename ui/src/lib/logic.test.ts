@@ -305,6 +305,14 @@ test('groupHistory: one row per app with its state', () => {
   expect(orderCounts(rows)).toEqual([['remove', 1], ['disable', 2], ['silence', 1]]);
 });
 
+test('groupHistory: a removed backup is told apart', () => {
+  const a = (id: number, pkg: string, kind: string, status: string, backup_gone = false) =>
+    ({ id, package: pkg, level: 'remove', level_label: '', kind, step_label: kind, status, status_label: status, error: null, backup_gone }) as never;
+  const rows = groupHistory([a(1, 'x', 'backup', 'done', true), a(2, 'x', 'installed', 'done'),
+    a(3, 'y', 'backup', 'done'), a(4, 'y', 'installed', 'done')]);
+  expect(rows.map((r) => [r.backup, r.backupGone, r.canRestore])).toEqual([[true, true, true], [true, false, true]]);
+});
+
 test('groupHistory: an app is restored when undo leaves only never-applied failed steps', () => {
   const a = (id: number, kind: string, status: string, error: string | null = null) =>
     ({ id, package: 'x', level: 'remove', level_label: '', kind, step_label: kind, status, status_label: status, error }) as never;

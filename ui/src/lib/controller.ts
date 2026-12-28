@@ -5,7 +5,7 @@ import { EMPTY_TRANSFER_SELECTION, emptyRestore, type AppState, type HistoryTab,
 import { ExplorerController } from './explorer/controller';
 import { applyTheme } from './theme';
 import type {
-  ApiError, AppView, CacheCleared, CacheUsage, ExportKind, TransferCategory, EtaView, DevicesPayload, Lang, Level, Mode, ServiceInfo, Settings, TelKind, TelemetrySample, Theme, UploadChoiceView, Verdict,
+  ApiError, AppView, BackupsCleared, BackupUsage, CacheCleared, CacheUsage, ExportKind, TransferCategory, EtaView, DevicesPayload, Lang, Level, Mode, ServiceInfo, Settings, TelKind, TelemetrySample, Theme, UploadChoiceView, Verdict,
 } from './types';
 
 const CONSOLE_LIMIT = 500;
@@ -1639,6 +1639,14 @@ export class Controller {
 
   clearApkCache(): Promise<CacheCleared | null> {
     return this.call(this.api.clear_apk_cache());
+  }
+
+  loadBackupUsage(): Promise<BackupUsage | null> {
+    return this.call(this.api.backup_usage());
+  }
+
+  clearBackups(): Promise<BackupsCleared | null> {
+    return this.call(this.api.clear_backups());
   }
 
   /** „Ostatnio otwierane foldery” → „Wyczyść”: most zapomina foldery wszystkich telefonów (bez potwierdzenia). */

@@ -298,6 +298,8 @@ export interface HistoryAppRow {
   state: AppHistoryState;
   actions: HistoryAction[];
   backup: boolean;
+  /** Kopii, z której „Przywróć” by skorzystało, nie ma już na dysku. */
+  backupGone: boolean;
   canRestore: boolean;
 }
 
@@ -306,7 +308,7 @@ export function groupHistory(actions: HistoryAction[]): HistoryAppRow[] {
   for (const a of actions) {
     let row = rows.find((r) => r.package === a.package);
     if (!row) {
-      row = { package: a.package, level: a.level as PlanLevel, state: 'done', actions: [], backup: false, canRestore: false };
+      row = { package: a.package, level: a.level as PlanLevel, state: 'done', actions: [], backup: false, backupGone: false, canRestore: false };
       rows.push(row);
     }
     // Poprawki ustawień przeglądarki i jej wyciszenie w jednym zleceniu to jeden wiersz: liczy się poziom aplikacji.
@@ -323,6 +325,7 @@ export function groupHistory(actions: HistoryAction[]): HistoryAppRow[] {
     r.state = restored ? 'restored'
       : statuses.includes('pending') ? 'pending' : statuses.includes('failed') ? 'failed' : 'done';
     r.backup = r.actions.some((a) => a.kind === 'backup' && a.status === 'done');
+    r.backupGone = r.actions.some((a) => a.backup_gone === true);
     // Kanał nie do przywrócenia (`manual_undo`) nie daje nic do cofnięcia; zwykły kanał „done” tak.
     r.canRestore = r.actions.some((a) => a.status === 'done' && !a.manual_undo);
   }

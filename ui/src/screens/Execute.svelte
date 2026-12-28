@@ -11,7 +11,8 @@
   import StepTimeline from '../components/StepTimeline.svelte';
   import UserPrompt from '../components/UserPrompt.svelte';
   import type { Controller } from '../lib/controller';
-  import { t, tp } from '../lib/i18n/index.svelte';
+  import { formatBytes } from '../lib/explorer/logic';
+  import { i18n, t, tp } from '../lib/i18n/index.svelte';
   import { groupSteps, initial, PLAN_TONE, runnableApps } from '../lib/logic';
   import { DUR, enter, ms, pop } from '../lib/motion';
   import type { OrderResult, PlanLevel } from '../lib/types';
@@ -36,6 +37,13 @@
   const results = $derived(new Map((s.result?.apps ?? []).map((a) => [a.package, a])));
   const orphans = $derived((s.result?.apps ?? []).filter((a) => !groups.some((g) => g.package === a.package)));
   const allOk = $derived(s.result !== null && s.result.apps.every((a) => a.outcome === 'ok'));
+  // Co program usunął sam po naprawie: serwisant ma o tym wiedzieć, zanim spróbuje cofnąć.
+  const cleanup = $derived.by(() => {
+    const c = s.result?.cleanup;
+    if (!c) return '';
+    return [c.backups ? t('exec.removed_backups', { count: c.backups, size: formatBytes(c.backups_bytes, i18n.lang) }) : '',
+      c.cache_bytes ? t('exec.removed_cache', { size: formatBytes(c.cache_bytes, i18n.lang) }) : ''].filter(Boolean).join(' ');
+  });
   const TONE = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad' };
   const icons = $derived(new Map((s.scan?.apps ?? []).map((a) => [a.package, a.icon])));
   // przeglądarek zwykle nie analizujemy: bez ikony ze skanu wbudowane logo, jak w sekcji witryn
@@ -104,6 +112,7 @@
     {#if s.job?.kind !== 'undo'}<UserPrompt />{/if}
     {#if s.verifying}<Banner tone="info" icon="info" title={t('exec.verifying')} />{/if}
     {#if s.result?.firefox_debugging}<Banner tone="warn" icon="triangle-alert" title={t('exec.firefox_debugging')} />{/if}
+    {#if cleanup}<Banner tone="info" icon="trash-2">{cleanup}</Banner>{/if}
     <DonateBanner />
 
     {#each groups as g (g.package)}
