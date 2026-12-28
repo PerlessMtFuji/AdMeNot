@@ -40,6 +40,7 @@ SITE_MODES = ("per_site", "shared", "rdp")
 FIX_KINDS = ("channel", "site_permission")
 SAMPLE_INSTALL = "00000000-0000-4000-8000-000000000000"
 _PKG = re.compile(r"^[A-Za-z0-9_.]{1,255}$")
+_RAW_CODE = re.compile(r"INSTALL_(?:PARSE_)?FAILED_[A-Z0-9_]+")  # sam kod Androida, bez komunikatu (serwer: to samo)
 # Limity serwera (server/src/telemetry.ts): jedno złe pole odrzuca całą paczkę, więc przycinamy tu.
 SHORT = 64
 MAX_COUNT = 100_000
@@ -49,6 +50,7 @@ MAX_MB = 10_000_000  # 10 TB w MB — kopia telefonu; serwer ma ten sam limit `b
 TRANSFER_CATEGORIES = ("contacts", "sms", "mms", "calls", "media", "downloads", "whatsapp",
                        "others", "apps")
 MAX_STREAMS = 8  # serwer: `streams` 1–8
+MAX_RAW_CODES = 10
 
 
 def _short(value: str | None) -> str:
@@ -216,15 +218,22 @@ def _tel_part(tel: TelResult) -> dict[str, Any]:
 APP_ERRORS = frozenset(typing.get_args(AppError))  # serwer: dokładnie te klucze `apps_codes`
 
 
+def _raw_codes(codes: Mapping[str, int]) -> dict[str, int]:
+    """Najczęstsze kody błędów Androida. Klucz, który nie jest samym kodem (pakiet, komunikat), odpada."""
+    known = [(k, n) for k, n in codes.items() if n > 0 and len(k) <= SHORT and _RAW_CODE.fullmatch(k)]
+    known.sort(key=lambda kn: (-kn[1], kn[0]))
+    return {k: _count(n) for k, n in known[:MAX_RAW_CODES]}
+
+
 def _apps_part(apps: AppsResult) -> dict[str, Any]:
-    """Aplikacje przy wgrywaniu: same liczby, klucze błędów `AppError` i instalator. Bez nazw, pakietów
-    (wiersze `rows`) i surowych kodów `INSTALL_FAILED_*` — `codes` zostaje w dzienniku i protokole."""
+    """Aplikacje przy wgrywaniu: same liczby, klucze błędów `AppError`, kody `INSTALL_FAILED_*` nieudanych
+    instalacji i instalator. Bez nazw, pakietów (wiersze `rows`) i komunikatów telefonu."""
     codes = {k: _count(v) for k, v in apps.failed.items() if k in APP_ERRORS and v > 0}
     return {
         "apps": {"selected": _count(apps.selected), "installed": _count(apps.installed),
                  "exists": _count(apps.exists), "skipped": _count(sum(apps.skipped.values())),
                  "failed": _count(sum(apps.failed.values()))},
-        "apps_codes": dict(sorted(codes.items())[:len(APP_ERRORS)]),
+        "apps_codes": dict(sorted(codes.items())[:len(APP_ERRORS)]), "apps_raw": _raw_codes(apps.failed_codes),
         "installer": "play" if apps.play_installer else "none", "apps_blocked": bool(apps.blocked),
     }
 
@@ -338,7 +347,8 @@ def sample() -> dict[str, list[dict[str, Any]]]:
                               {"image": 23, "video": 2, "audio": 1, "text": 1}, {"folder": 1, "text": 0},
                               {"explorer_denied": 1}, [31_000_000, 28_000_000, 35_000_000])
     apps = AppsResult(selected=14, installed=10, exists=2, skipped={"too_old": 1}, failed={"user_restricted": 1},
-                      codes={}, blocked=False, stopped=False, rows=[], play_installer=True)
+                      codes={}, blocked=False, stopped=False, rows=[], play_installer=True,
+                      failed_codes={"INSTALL_FAILED_USER_RESTRICTED": 1})
     out: dict[str, list[dict[str, Any]]] = {}
     for name, packages in (("basic", False), ("packages", True)):
         bodies = [("start", start_body("simple")), ("scan", _sample_scan(packages)),

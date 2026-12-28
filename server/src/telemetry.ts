@@ -80,14 +80,17 @@ const MAX_MB = 10_000_000; // 10 TB w MB (telemetry_events.MAX_MB)
 // („Inne foldery” to tylko `others`) i pakietów z plików APK.
 const RESTORE_FIELDS = ["device", "status", "seconds", "bytes_mb", "files", "exists", "renamed", "denied",
   "failed", "unselected", "missing", "apk_skipped", "apk_suspicious_skipped", "streams", "hashed", "media_scan",
-  "groups", "tel", "safety", "cleanup_ok", "apps", "apps_codes", "installer", "apps_blocked"] as const;
-// Aplikacje przy wgrywaniu (Etap 4): liczby, klucze błędów instalacji (engine/transfer/apps.AppError) i
-// instalator — bez nazw, pakietów i surowych kodów INSTALL_FAILED_*.
+  "groups", "tel", "safety", "cleanup_ok", "apps", "apps_codes", "apps_raw", "installer", "apps_blocked"] as const;
+// Aplikacje przy wgrywaniu (Etap 4): liczby, klucze błędów instalacji (engine/transfer/apps.AppError), kody
+// błędów Androida i instalator — bez nazw, pakietów i komunikatów telefonu.
 const APPS_COUNTS = ["selected", "installed", "exists", "skipped", "failed"] as const;
 const APP_ERRORS = ["user_restricted", "no_consent", "too_old", "no_abi", "no_space", "version_downgrade",
   "conflict", "invalid_apk", "disconnected", "failed"] as const;
 const INSTALLERS = ["play", "none"] as const;
-const APPS_EVENT_FIELDS = ["device", "apps", "apps_codes", "installer", "apps_blocked"] as const;
+const APPS_EVENT_FIELDS = ["device", "apps", "apps_codes", "apps_raw", "installer", "apps_blocked"] as const;
+// Sam kod, nigdy komunikat instalacji (telemetry_events._RAW_CODE, MAX_RAW_CODES).
+const RAW_CODE = /^INSTALL_(?:PARSE_)?FAILED_[A-Z0-9_]+$/;
+const MAX_RAW_CODES = 10;
 const REPORT_FIELDS = ["status", "whatsapp_restored"] as const;
 // Telefonia przy wgrywaniu (Etap 3): liczby per kategoria, droga zapisu i flagi — bez nazw kont
 // (adresów e-mail), numerów, treści i nazw plików.
@@ -167,16 +170,25 @@ function appsCodes(v: unknown): Obj {
   });
 }
 
-// Liczby aplikacji + kody + instalator + flaga blokady (wszystkie cztery pola naraz).
+// Kody błędów Androida (`INSTALL_FAILED_…`) z liczbami; brak pola (starszy program) → nic.
+function rawCodes(v: unknown): Obj {
+  if (v === undefined) return {};
+  need(isObj(v));
+  const codes = Object.entries(v as Obj);
+  need(codes.length <= MAX_RAW_CODES && codes.every(([k, n]) => k.length <= 64 && RAW_CODE.test(k) && int(n)));
+  return { apps_raw: Object.fromEntries(codes) };
+}
+
+// Liczby aplikacji + kody + instalator + flaga blokady (te cztery pola naraz), `apps_raw` osobno.
 function appsPart(e: Obj): Obj {
   need(isObj(e.apps) && isObj(e.apps_codes));
   need(oneOf(e.installer, INSTALLERS) && typeof e.apps_blocked === "boolean");
-  return { apps: counts(e.apps, APPS_COUNTS), apps_codes: appsCodes(e.apps_codes), installer: e.installer,
-    apps_blocked: e.apps_blocked };
+  return { apps: counts(e.apps, APPS_COUNTS), apps_codes: appsCodes(e.apps_codes), ...rawCodes(e.apps_raw),
+    installer: e.installer, apps_blocked: e.apps_blocked };
 }
 
 function restoreApps(e: Obj): Obj {
-  if (e.apps === undefined && e.apps_codes === undefined && e.installer === undefined
+  if (e.apps === undefined && e.apps_codes === undefined && e.apps_raw === undefined && e.installer === undefined
     && e.apps_blocked === undefined) return {};
   return appsPart(e);
 }

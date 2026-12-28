@@ -286,6 +286,33 @@ describe("POST /api/v1/telemetry", () => {
     expect(r2).toMatchObject({ status: "bad", whatsapp_restored: false });
   });
 
+  it("apps_raw: kody Androida zapisane w obu zdarzeniach, starszy program ich nie wysyła", async () => {
+    const raw = { INSTALL_FAILED_X: 2, INSTALL_PARSE_FAILED_NOT_APK: 1 };
+    expect((await post([withApps({ apps_raw: raw }), appsEvent({ apps_raw: raw }), appsEvent({ apps_raw: {} }),
+      withApps(), appsEvent()])).status).toBe(200);
+    const saved = (await rows()).map((r) => JSON.parse(r.body).apps_raw);
+    expect(saved).toEqual([raw, raw, {}, undefined, undefined]);
+  });
+
+  const LONG = "INSTALL_FAILED_" + "A".repeat(50); // 65 znaków
+  it.each([
+    ["pakiet jako klucz", { "com.secret.app": 1 }],
+    ["komunikat jako klucz", { "INSTALL_FAILED_X: com.secret.app": 1 }],
+    ["wartość nie liczba", { INSTALL_FAILED_X: "1" }],
+    ["11 kodów", Object.fromEntries("ABCDEFGHIJK".split("").map((c) => [`INSTALL_FAILED_${c}`, 1]))],
+    ["klucz 65 znaków", { [LONG]: 1 }],
+    ["tablica", ["INSTALL_FAILED_X"]],
+    ["null", null],
+  ])("apps_raw 400: %s", async (_name, apps_raw) => {
+    expect((await post([withApps({ apps_raw })])).status).toBe(400);
+    expect((await post([appsEvent({ apps_raw })])).status).toBe(400);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("apps_raw bez pól aplikacji: 400", async () => {
+    expect((await post([restore({ apps_raw: { INSTALL_FAILED_X: 1 } })])).status).toBe(400);
+  });
+
   it.each([
     ["transfer_apps: dodatkowe pole", appsEvent({ package: "com.a" })],
     ["transfer_apps: brak urządzenia", appsEvent({ device: undefined })],

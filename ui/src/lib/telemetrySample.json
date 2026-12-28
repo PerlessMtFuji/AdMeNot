@@ -206,6 +206,9 @@
       "apps_codes": {
         "user_restricted": 1
       },
+      "apps_raw": {
+        "INSTALL_FAILED_USER_RESTRICTED": 1
+      },
       "installer": "play",
       "apps_blocked": false
     },
@@ -230,6 +233,9 @@
       },
       "apps_codes": {
         "user_restricted": 1
+      },
+      "apps_raw": {
+        "INSTALL_FAILED_USER_RESTRICTED": 1
       },
       "installer": "play",
       "apps_blocked": false
@@ -517,6 +523,9 @@
       "apps_codes": {
         "user_restricted": 1
       },
+      "apps_raw": {
+        "INSTALL_FAILED_USER_RESTRICTED": 1
+      },
       "installer": "play",
       "apps_blocked": false
     },
@@ -541,6 +550,9 @@
       },
       "apps_codes": {
         "user_restricted": 1
+      },
+      "apps_raw": {
+        "INSTALL_FAILED_USER_RESTRICTED": 1
       },
       "installer": "play",
       "apps_blocked": false

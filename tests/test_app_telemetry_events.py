@@ -420,20 +420,39 @@ def test_restore_event_apps_counts_only():
     assert body["apps_codes"] == {"user_restricted": 1, "no_space": 1}
     assert body["installer"] == "play" and body["apps_blocked"] is True
     text = json.dumps(body)
-    for name in ("com.secret.app", "Tajna", "INSTALL_FAILED", "R58NEW00001"):
+    for name in ("com.secret.app", "Tajna", "R58NEW00001"):
         assert name not in text, name
+    assert "INSTALL_FAILED" not in json.dumps(body["apps_codes"])
     plain = ev.transfer_restore_event(ev._SAMPLE_DEVICE, _restore_result(), _upload_choice(), 4)
-    assert not {"apps", "apps_codes", "installer", "apps_blocked"} & set(plain)
+    assert not {"apps", "apps_codes", "apps_raw", "installer", "apps_blocked"} & set(plain)
 
 
 def test_apps_event_shape_limits_and_error_keys_only():
     body = ev.transfer_apps_event(ev._SAMPLE_DEVICE, _apps_result(
         installed=10**9, play_installer=False, failed={"failed": 3, "zly klucz": 2, "INSTALL_FAILED_X": 1}))
-    assert set(body) == {"device", "apps", "apps_codes", "installer", "apps_blocked"}
+    assert set(body) == {"device", "apps", "apps_codes", "apps_raw", "installer", "apps_blocked"}
     assert body["apps"]["installed"] == ev.MAX_COUNT and body["installer"] == "none"
     assert body["apps_codes"] == {"failed": 3}
     many = ev.transfer_apps_event(ev._SAMPLE_DEVICE, _apps_result(failed={f"k{i}": 1 for i in range(30)}))
     assert many["apps_codes"] == {}
+
+
+def test_apps_raw_codes_are_android_codes_only():
+    # Sam kod Androida: nigdy pakiet ani komunikat; powyżej 64 znaków serwer odrzuciłby całą paczkę.
+    codes = {"INSTALL_FAILED_X": 2, "INSTALL_PARSE_FAILED_NOT_APK": 1, "com.secret.app": 1,
+             "INSTALL_FAILED_" + "A" * 60: 1, "INSTALL_FAILED_X: com.secret.app": 1, "INSTALL_FAILED_X\n": 1,
+             "INSTALL_FAILED_ZERO": 0}
+    for body in (ev.transfer_apps_event(ev._SAMPLE_DEVICE, _apps_result(failed_codes=codes)),
+                 ev.transfer_restore_event(ev._SAMPLE_DEVICE, _restore_result(), _upload_choice(), 4,
+                                           apps=_apps_result(failed_codes=codes))):
+        assert body["apps_raw"] == {"INSTALL_FAILED_X": 2, "INSTALL_PARSE_FAILED_NOT_APK": 1}
+        assert "secret" not in json.dumps(body)
+
+
+def test_apps_raw_keeps_the_ten_most_frequent():
+    codes = {f"INSTALL_FAILED_{chr(65 + i)}": i + 1 for i in range(12)}
+    raw = ev.transfer_apps_event(ev._SAMPLE_DEVICE, _apps_result(failed_codes=codes))["apps_raw"]
+    assert raw == {f"INSTALL_FAILED_{chr(65 + i)}": i + 1 for i in range(2, 12)}
 
 
 def test_transfer_report_event_shape():
