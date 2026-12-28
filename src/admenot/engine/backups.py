@@ -1,0 +1,148 @@
+"""Kopie APK usuniętych aplikacji: zajętość i sprzątanie (spec 2026-12-29 §2).
+
+Znamy tylko katalogi, do których odwołuje się dziennik: folder kopii może być współdzielony z innym
+komputerem. Kopię usuwamy, gdy jej aplikacja jest rozliczona w każdym zleceniu, które z niej korzysta.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import shutil
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+from admenot.engine.actions.backup import COMPLETE
+from admenot.engine.journal.db import BackupRef, Journal
+from admenot.engine.oplock import DeviceBusy, device_lock
+
+BackupState = Literal["present", "gone", "unknown"]
+TRASH_PREFIX = ".del-"
+
+
+@dataclass(frozen=True)
+class BackupUsage:
+    count: int
+    size_bytes: int
+    removable: int  # tyle z nich można usunąć teraz
+    removable_bytes: int
+
+
+@dataclass(frozen=True)
+class Cleared:
+    deleted: int
+    freed_bytes: int
+    kept: int  # zostały mimo sprzątania: nierozliczona aplikacja, otwarty plik albo zajęty telefon
+
+
+def backup_state(path: Path) -> BackupState:
+    """`gone` tylko wtedy, gdy widać folder telefonu: bez niego dysk może być odłączony."""
+    if path.is_dir():
+        return "present"
+    return "gone" if path.parent.parent.is_dir() else "unknown"
+
+
+def _is_backup(path: Path, package: str) -> bool:
+    return path.is_dir() and path.parent.name == package and (path / COMPLETE).is_file()
+
+
+def _size(path: Path) -> int:
+    total = 0
+    for file in path.rglob("*"):
+        with contextlib.suppress(OSError):
+            total += file.stat().st_size if file.is_file() else 0
+    return total
+
+
+def remove_backup(path: Path, package: str) -> bool:
+    """Usuwa kopię w całości albo wcale: najpierw zmiana nazwy, która nie udaje się przy otwartym pliku."""
+    if path.parent.name != package:
+        return False
+    trash = path.with_name(TRASH_PREFIX + path.name)
+    shutil.rmtree(trash, ignore_errors=True)  # resztka po przerwanym usuwaniu
+    if not _is_backup(path, package):
+        return False
+    try:
+        path.rename(trash)
+    except OSError:
+        return False
+    shutil.rmtree(trash, ignore_errors=True)
+    return True
+
+
+def order_has_backup(journal: Journal, order_id: int) -> bool:
+    """Czy istnieje (albo może istnieć, gdy folder jest niedostępny) kopia aplikacji usuniętej w zleceniu."""
+    return any(action.step.get("kind") == "installed" and action.status == "done"
+               and bool(folder := (action.step.get("params") or {}).get("backup_dir"))
+               and backup_state(Path(folder)) != "gone"
+               for action in journal.actions(order_id))
+
+
+def _by_directory(journal: Journal) -> dict[str, list[BackupRef]]:
+    found: dict[str, list[BackupRef]] = defaultdict(list)
+    for ref in journal.backup_refs():
+        found[os.path.normcase(os.path.normpath(ref.dir))].append(ref)
+    return found
+
+
+def _settled(refs: list[BackupRef]) -> bool:
+    return all(ref.settled for ref in refs)
+
+
+def usage(journal: Journal) -> BackupUsage:
+    count = size = removable = removable_bytes = 0
+    for refs in _by_directory(journal).values():
+        path = Path(refs[0].dir)
+        if not _is_backup(path, refs[0].package):
+            continue
+        bytes_ = _size(path)
+        count, size = count + 1, size + bytes_
+        if _settled(refs):
+            removable, removable_bytes = removable + 1, removable_bytes + bytes_
+    return BackupUsage(count, size, removable, removable_bytes)
+
+
+def clear(journal: Journal, *, before: datetime | None = None, order_id: int | None = None,
+          on_error: Callable[[Exception], None] | None = None) -> Cleared:
+    """Usuwa kopie rozliczonych aplikacji. `before`: wszystkie zlecenia kopii muszą być starsze (młodsze nie
+    liczą się do `kept`); `order_id`: tylko kopie tego zlecenia. Nie wołać pod blokadą telefonu."""
+    groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    deleted = freed = kept = 0
+    for key, refs in _by_directory(journal).items():
+        if order_id is not None and all(ref.order_id != order_id for ref in refs):
+            continue
+        if before is not None and any(ref.created_at >= before for ref in refs):
+            continue
+        if not _is_backup(Path(refs[0].dir), refs[0].package):
+            continue
+        if _settled(refs):
+            groups[tuple(sorted({ref.serial for ref in refs}))].append(key)
+        else:
+            kept += 1
+    for serials, keys in groups.items():
+        left = len(keys)
+        try:
+            with contextlib.ExitStack() as locks:
+                for serial in serials:
+                    locks.enter_context(device_lock(journal.path, serial))
+                fresh = _by_directory(journal)  # pod blokadą: ktoś mógł zacząć cofanie
+                for key in keys:
+                    refs = fresh.get(key, [])
+                    if not refs or not _settled(refs):
+                        continue
+                    path = Path(refs[0].dir)
+                    try:
+                        size = _size(path)
+                        if remove_backup(path, refs[0].package):
+                            deleted, freed, left = deleted + 1, freed + size, left - 1
+                    except Exception as exc:  # noqa: BLE001 — jedna kopia nie zatrzymuje sprzątania
+                        if on_error is not None:
+                            on_error(exc)
+        except DeviceBusy:
+            pass
+        kept += left
+    return Cleared(deleted, freed, kept)
