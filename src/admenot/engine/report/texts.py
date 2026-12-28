@@ -325,6 +325,7 @@ TRANSFER_TEXTS: dict[str, dict[str, Any]] = {
         },
         "names_more": "i {n} innych",
         "problems_more": "…i {n} innych z problemem",
+        "compact_more": "i jeszcze {n} — pełną listę ma serwis",
         "not_restored_apps": "Aplikacje nie zostały wgrane na nowy telefon.",
         "malicious_apps": "Pominięto {n} aplikacji ocenionych jako szkodliwe.",
         "reasons": {
@@ -413,6 +414,7 @@ TRANSFER_TEXTS: dict[str, dict[str, Any]] = {
         },
         "names_more": "and {n} more",
         "problems_more": "…and {n} more with a problem",
+        "compact_more": "and {n} more — the service has the full list",
         "not_restored_apps": "The apps were not restored to the new phone.",
         "malicious_apps": "{n} apps assessed as harmful were skipped.",
         "reasons": {

@@ -46,15 +46,16 @@ def write_report(number: str, lang: str, *, out: Path | None = None, pdf: bool =
         order = journal.order_by_number(number)
         if order is None:
             raise UnknownOrder(number)
+        compact = load_settings().report_compact
         meta: dict[str, Any]
         if order.kind == "transfer":
             moment = now()
             protocol = build_transfer_protocol(journal, order.id, lang, moment)
             meta = {"tone": protocol.tone, "whatsapp_restored": protocol.whatsapp == "restored"}
-            html = render_transfer_html(protocol, load_service(), moment)
+            html = render_transfer_html(protocol, load_service(), moment, compact=compact)
         else:
             meta = {}
-            render = render_compact_html if load_settings().report_compact else render_html
+            render = render_compact_html if compact else render_html
             html = render(build_protocol(journal, order.id, lang), load_service(), now())
     stem = report_stem(order.number)
     if out:

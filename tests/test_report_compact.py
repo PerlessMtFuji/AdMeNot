@@ -28,6 +28,8 @@ from admenot.engine.report.model import (
 from admenot.engine.report.pdf import find_edge, html_to_pdf
 from admenot.engine.report.render import render_html
 from admenot.engine.report.texts import TEXTS
+from admenot.engine.report.transfer_model import build_transfer_protocol
+from admenot.engine.report.transfer_render import render_transfer_html
 from admenot.engine.settings import ServiceInfo, save_settings
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
@@ -204,6 +206,18 @@ def test_write_report_is_compact_unless_switched_off(monkeypatch, tmp_path):
     assert written() == render_compact_html(protocol, ServiceInfo(), GENERATED)
     save_settings({"report_compact": False})
     assert written() == render_html(protocol, ServiceInfo(), GENERATED)
+
+
+def test_transfer_report_follows_the_same_setting(monkeypatch, tmp_path):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    with Journal(journal_path(), now=lambda: GENERATED) as journal:
+        order = journal.create_transfer_order("R58", None, "Anna", None, copy_id="c", source={}, received_at=GENERATED,
+                                              copy_expires=GENERATED)
+        protocol = build_transfer_protocol(journal, order.id, "pl", GENERATED)
+    for compact in (True, False):
+        save_settings({"report_compact": compact})
+        html = files.write_report(order.number, "pl", pdf=False, now=lambda: GENERATED).html.read_text("utf-8")
+        assert html == render_transfer_html(protocol, ServiceInfo(), GENERATED, compact=compact)
 
 
 # --- wydruk -----------------------------------------------------------------------------------
