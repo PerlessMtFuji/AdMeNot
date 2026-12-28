@@ -413,6 +413,23 @@
   },
   "level": { "silence": "WYCISZ", "disable": "WYŁĄCZ", "remove": "USUŃ", "review": "SPRAWDŹ", "none": "—" },
   "verdict": { "malicious": "Szkodliwa", "suspicious": "Podejrzana", "review": "Do sprawdzenia", "safe": "Brak istotnych sygnałów" },
+  "search": {
+    "help": "Instrukcja wyszukiwania",
+    "hint": "Kliknij, aby zobaczyć instrukcję wyszukiwania",
+    "title": "Jak szukać aplikacji",
+    "col_type": "Wpisz",
+    "col_finds": "Znajdziesz",
+    "note": "Wielkość liter i polskie znaki nie mają znaczenia. LUB i NIE pisz wielkimi literami.",
+    "examples": {
+      "and": { "query": "pdf reader", "text": "oba słowa, w dowolnej kolejności" },
+      "or": { "query": "pdf LUB skaner", "text": "dowolne z tych słów" },
+      "not": { "query": "cleaner -avast", "text": "z pierwszym słowem, bez drugiego" },
+      "phrase": { "query": "\"phone cleaner\"", "text": "dokładnie taki ciąg" },
+      "group": { "query": "(pdf LUB qr) -adobe", "text": "nawiasy łączą warunki" },
+      "package": { "query": "pakiet:com.miui", "text": "tylko w nazwie pakietu" },
+      "name": { "query": "nazwa:radio", "text": "tylko w nazwie aplikacji" }
+    }
+  },
   "expert": {
     "filters": "Filtry", "filters_active": "Filtry · {count}", "search_in": "Szukaj w {count} aplikacjach…",
     "col_app": "Aplikacja", "col_problems": "Problemy", "col_score": "Wynik", "col_source": "Źródło", "col_action": "Akcja",

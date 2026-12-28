@@ -413,6 +413,23 @@
   },
   "level": { "silence": "SILENCE", "disable": "DISABLE", "remove": "REMOVE", "review": "CHECK", "none": "—" },
   "verdict": { "malicious": "Malicious", "suspicious": "Suspicious", "review": "Review", "safe": "No significant signals" },
+  "search": {
+    "help": "Search help",
+    "hint": "Click to see how to search",
+    "title": "How to search for apps",
+    "col_type": "Type",
+    "col_finds": "What you get",
+    "note": "Letter case and accents do not matter. Write OR and NOT in capital letters.",
+    "examples": {
+      "and": { "query": "pdf reader", "text": "both words, in any order" },
+      "or": { "query": "pdf OR scanner", "text": "any of these words" },
+      "not": { "query": "cleaner -avast", "text": "with the first word, without the second" },
+      "phrase": { "query": "\"phone cleaner\"", "text": "exactly this text" },
+      "group": { "query": "(pdf OR qr) -adobe", "text": "brackets group conditions" },
+      "package": { "query": "package:com.miui", "text": "only in the package name" },
+      "name": { "query": "name:radio", "text": "only in the app name" }
+    }
+  },
   "expert": {
     "filters": "Filters", "filters_active": "Filters · {count}", "search_in": "Search {count} apps…",
     "col_app": "App", "col_problems": "Problems", "col_score": "Score", "col_source": "Source", "col_action": "Action",
