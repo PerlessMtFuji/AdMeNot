@@ -514,6 +514,23 @@ def test_action_view_site_url_only_when_undone(tmp_path):
                   "skipped": None}
 
 
+def test_action_view_tells_a_removed_backup_from_an_unknown_one(tmp_path):
+    phone = tmp_path / "backups" / "dev"
+    (phone / "com.here" / "7").mkdir(parents=True)
+    cases = {"here": ("com.here", phone, "done"), "gone": ("com.gone", phone, "done"),
+             "failed": ("com.gone", phone, "failed"), "undone": ("com.gone", phone, "undone"),
+             "unplugged": ("com.gone", tmp_path / "usb" / "dev", "done")}
+    with Journal(tmp_path / "j.db") as journal:
+        order = journal.create_order("R58", "SM-A145R", None)
+        seen = {}
+        for name, (package, root, status) in cases.items():
+            step = {"kind": "backup", "package": package, "params": {"dir": str(root / package / "7")}}
+            row = journal.add_action(order.id, package, "remove", step, "cmd")
+            journal.set_action_status(row, status)
+            seen[name] = action_view(journal.action(row), "pl")["backup_gone"]
+    assert seen == {"here": False, "gone": True, "failed": False, "undone": False, "unplugged": False}
+
+
 def test_cli_and_gui_texts_cover_fix_reasons_levels_and_errors():
     from admenot.engine.texts import TEXTS
 

@@ -5,10 +5,12 @@ Wspólny dla CLI i GUI. Nic nie drukuje: postęp idzie przez `ExecOptions.on_eve
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from admenot.engine import backups
 from admenot.engine.actions.context import PhoneContext, read_phone_context
 from admenot.engine.actions.errors import ActionError
 from admenot.engine.actions.executor import (
@@ -80,6 +82,17 @@ def clear_cache_after_repair(result: OrderResult, settings: Settings, cache_dir:
     try:
         return clear_cache(cache_dir)
     except OSError:  # czyszczenie to porządek po naprawie: nie może jej zepsuć
+        return None
+
+
+def clear_backups_after_repair(journal: Journal, result: OrderResult,
+                               settings: Settings) -> backups.Cleared | None:
+    """Kopie tego zlecenia przy ustawieniu „Od razu po naprawie”; nierozliczone aplikacje zachowują swoje."""
+    if result.stopped or settings.backup_keep_days != 0:
+        return None
+    try:
+        return backups.clear(journal, order_id=result.order.id)
+    except (OSError, sqlite3.Error):  # jak wyżej: porządek po naprawie nie może jej zepsuć
         return None
 
 

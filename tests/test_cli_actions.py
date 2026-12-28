@@ -176,6 +176,23 @@ def test_fix_clears_the_apk_cache_after_a_finished_repair(capsys, data_dir):
     assert not (data_dir / "AdMeNot" / "apk-cache" / "com.x").exists()
 
 
+@pytest.mark.parametrize(("lang", "text"), [
+    ("pl", "Usunięto kopie usuniętych aplikacji: 1"), ("en", "Removed backups of removed apps: 1")])
+def test_fix_removes_backups_at_once_when_chosen(capsys, lang, text):
+    from admenot.engine.paths import backups_dir
+    from admenot.engine.settings import save_settings
+
+    save_settings({"backup_keep_days": 0})
+    assert main(["--lang", lang, "fix", "--app", "com.wlive.forecast=remove", "--yes"], host=make_cli_phone()) == 0
+    assert text in capsys.readouterr().out
+    assert not list(backups_dir().glob("*/*/*/.complete"))
+
+
+def test_fix_says_nothing_about_backups_it_keeps(capsys):
+    assert main(["fix", "--app", "com.wlive.forecast=remove", "--yes"], host=make_cli_phone()) == 0
+    assert "Usunięto kopie" not in capsys.readouterr().out
+
+
 def test_fix_uses_the_incident_recording_like_scan(monkeypatch, tmp_path):
     from admenot.cli import actions_cli
     from admenot.engine.incident import Sample, Timeline, save_incident

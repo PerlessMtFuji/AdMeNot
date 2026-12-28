@@ -46,6 +46,20 @@ def backup_state(path: Path) -> BackupState:
     return "gone" if path.parent.parent.is_dir() else "unknown"
 
 
+def backup_states() -> Callable[[Path], BackupState]:
+    """`backup_state` dla wielu kopii naraz: folder telefonu sprawdzany raz, bo każde pytanie
+    niedostępnego zasobu sieciowego trwa sekundy."""
+    phones: dict[Path, bool] = {}
+
+    def state(path: Path) -> BackupState:
+        phone = path.parent.parent
+        if phone not in phones:
+            phones[phone] = phone.is_dir()
+        return backup_state(path) if phones[phone] else "unknown"
+
+    return state
+
+
 def _is_backup(path: Path, package: str) -> bool:
     return path.is_dir() and path.parent.name == package and (path / COMPLETE).is_file()
 
@@ -95,9 +109,10 @@ def _settled(refs: list[BackupRef]) -> bool:
 
 def usage(journal: Journal) -> BackupUsage:
     count = size = removable = removable_bytes = 0
+    state = backup_states()
     for refs in _by_directory(journal).values():
         path = Path(refs[0].dir)
-        if not _is_backup(path, refs[0].package):
+        if state(path) != "present" or not _is_backup(path, refs[0].package):
             continue
         bytes_ = _size(path)
         count, size = count + 1, size + bytes_
@@ -112,12 +127,14 @@ def clear(journal: Journal, *, before: datetime | None = None, order_id: int | N
     liczą się do `kept`); `order_id`: tylko kopie tego zlecenia. Nie wołać pod blokadą telefonu."""
     groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
     deleted = freed = kept = 0
+    state = backup_states()
     for key, refs in _by_directory(journal).items():
         if order_id is not None and all(ref.order_id != order_id for ref in refs):
             continue
         if before is not None and any(ref.created_at >= before for ref in refs):
             continue
-        if not _is_backup(Path(refs[0].dir), refs[0].package):
+        path = Path(refs[0].dir)
+        if state(path) != "present" or not _is_backup(path, refs[0].package):
             continue
         if _settled(refs):
             groups[tuple(sorted({ref.serial for ref in refs}))].append(key)
