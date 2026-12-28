@@ -112,6 +112,10 @@
     <Toggle checked={s.settings.report_open} label={t('settings.report_open')}
       onchange={async (v) => (await ctl.saveSettings({ report_open: v })) !== null} />
   </SettingRow>
+  <SettingRow id="report_compact" label={t('settings.report_compact')} hint={t('settings.report_compact_hint')} keywords="pdf">
+    <Toggle checked={s.settings.report_compact} label={t('settings.report_compact')}
+      onchange={async (v) => (await ctl.saveSettings({ report_compact: v })) !== null} />
+  </SettingRow>
 </SettingGroup>
 
 {#if search.query.trim() === ''}

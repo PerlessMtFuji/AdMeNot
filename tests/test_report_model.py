@@ -66,8 +66,26 @@ def make_order(journal, snap, acts=DEFAULT_ACTS, verification=None):
     return order
 
 
-def test_rows_device_and_recommendations(journal, photo):
+def add_backup(journal, order, folder, package=BOOST, status="done"):
+    aid = journal.add_action(order.id, package, "remove", {
+        "kind": "installed", "package": package, "params": {"installed": "0", "backup_dir": str(folder)}}, "cmd")
+    journal.set_action_status(aid, status)
+
+
+@pytest.mark.parametrize(("folder", "promised"), [
+    ("dev/com.clean.pro.boost/7", True), ("dev/com.clean.pro.boost/8", False),
+    ("odlaczony/com.clean.pro.boost/7", True), (None, False)])
+def test_restoring_is_promised_only_with_a_backup(journal, photo, tmp_path, folder, promised):
+    (tmp_path / "dev" / BOOST / "7").mkdir(parents=True)
+    order = make_order(journal, snapshot(photo))
+    if folder:  # wersja 8: usunięta kopia; „odlaczony”: nie wiadomo, czy jest
+        add_backup(journal, order, tmp_path / folder)
+    assert (Recommendation("removed") in build_protocol(journal, order.id, "pl").recommendations) is promised
+
+
+def test_rows_device_and_recommendations(journal, photo, tmp_path):
     order = make_order(journal, snapshot(photo), verification={})
+    add_backup(journal, order, tmp_path)
     p = build_protocol(journal, order.id, "pl")
     assert (p.number, p.created_at, p.client_name, p.lang) == (order.number, NOW, "Anna Nowak", "pl")
     assert p.has_scan and p.clean_count == 37
@@ -139,8 +157,9 @@ def test_outcomes_from_action_statuses(journal, photo):
     assert Recommendation("removed") not in p.recommendations
 
 
-def test_order_without_snapshot(journal):
+def test_order_without_snapshot(journal, tmp_path):
     order = make_order(journal, None)
+    add_backup(journal, order, tmp_path)
     p = build_protocol(journal, order.id, "pl")
     assert not p.has_scan and p.clean_count is None and p.scope is None
     assert p.rows == [AppRow(BOOST, None, None, [], "remove", "done"),

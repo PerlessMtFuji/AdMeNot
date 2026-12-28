@@ -38,6 +38,7 @@
         </li>
       {/each}
     </ul>
+    {#if s.settings.report_compact}<p class="text-xs text-mut">{t('shot.compact_note')}</p>{/if}
   </div>
 {/if}
 

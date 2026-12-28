@@ -1,0 +1,70 @@
+/* Wysokości wierszy, szerokości kolumn i stopnie pisma odpowiadają stałym w report/compact.py. */
+@page { size: A4; margin: 12mm 13mm; }
+:root {
+  --ink: #111827; --mut: #5b6475; --soft: #8f98a8; --line: #e6e8f0; --surface-2: #f6f7fb;
+  --accent: #4f46e5; --bad: #dc2626; --warn: #b45309; --ok: #16a34a;
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; background: #fff; color: var(--ink); font: 8.5pt/3.7mm "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.sheet { width: 184mm; margin: 0 auto; overflow-wrap: anywhere; }
+p, h2, ol { margin: 0; }
+b { font-weight: 700; }
+
+.head { display: flex; align-items: center; padding-bottom: 2.5mm; margin-bottom: 2.4mm; border-bottom: .1mm solid var(--line); }
+.logo { flex: none; max-width: 36mm; max-height: 12mm; margin-right: 3mm; }
+.service { flex: 1; min-width: 0; padding-right: 4mm; color: var(--mut); }
+.service b, .service span { display: block; }
+.service b { font-size: 10.5pt; line-height: 4.7mm; color: var(--ink); }
+.title { flex: none; width: 50mm; text-align: right; }
+.lbl, .title b { display: block; }
+.lbl { font-size: 7.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.title b { font-size: 13pt; line-height: 5.7mm; font-weight: 800; color: var(--accent); white-space: nowrap; }
+
+.who { display: flex; justify-content: space-between; margin-bottom: 3mm; }
+.who b { font-size: 10.5pt; }
+.phone { width: 108mm; }
+.phone b, .phone span, .client span { display: block; }
+.phone b, .client div { line-height: 4.7mm; }
+.phone span, .client span { color: var(--mut); }
+.client { width: 70mm; text-align: right; font-size: 8.5pt; }
+.client b { font-size: 9.5pt; line-height: 0; }
+
+.result { margin-bottom: 2mm; font-size: 10.5pt; line-height: 4.7mm; font-weight: 700; }
+.note { color: var(--mut); }
+
+.rows { margin-top: 2mm; }
+.r { display: flex; align-items: center; height: 5.6mm; line-height: 4.4mm; border-bottom: .1mm solid var(--line); white-space: nowrap; }
+.r > span { overflow: hidden; text-overflow: ellipsis; }
+.stage1 .app { width: 78mm; padding-right: 3mm; }
+.stage1 .why { width: 60mm; padding-right: 3mm; }
+.stage1 .act { width: 46mm; }
+.r i { font-style: normal; font-size: 7.5pt; color: var(--soft); }
+.cols { height: 5.4mm; font-size: 7.5pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); background: var(--surface-2); }
+.cols span { width: 60mm; }
+.cols span:first-child { width: 78mm; }
+.cols span:last-child { width: 46mm; }
+.stage2, .stage3 { display: grid; grid-template-columns: repeat(2, 89mm); column-gap: 6mm; }
+.stage2 .r, .stage3 .r { height: 4.6mm; line-height: 4.2mm; font-size: 8pt; }
+.stage2 .app, .stage3 .app { flex: 1; min-width: 0; padding-right: 2mm; }
+.stage2 .act, .stage3 .act { flex: none; }
+.act { font-weight: 600; }
+.act.done { color: var(--ok); }
+.act.failed, .act.still_active, .act.interrupted, .act.none { color: var(--bad); }
+.act.undone, .act.partially_undone { color: var(--mut); }
+.more { font-weight: 600; color: var(--mut); }
+
+.line { padding-top: 1.5mm; }
+.limits { color: var(--warn); }
+
+.closing { display: flex; justify-content: space-between; align-items: flex-end; padding-top: 3mm; }
+.recs { width: 122mm; }
+h2 { font-size: 8pt; line-height: 4.7mm; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+ol { padding-left: 6mm; }
+li { margin-bottom: .6mm; }
+.sign { width: 56mm; padding-top: 11mm; text-align: center; color: var(--mut); }
+.sign b, .sign span { display: block; }
+.sign b { color: var(--ink); }
+.sign span { border-top: .1mm solid var(--ink); font-size: 8pt; }
+.svc-footer { padding-top: 2mm; font-size: 8pt; line-height: 3.4mm; text-align: center; color: var(--mut); }
+.generated { padding-top: 1mm; font-size: 7pt; text-align: center; color: var(--soft); }

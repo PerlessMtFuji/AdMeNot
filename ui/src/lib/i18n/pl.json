@@ -603,6 +603,7 @@
     "strip_title": "Zrzuty ekranu",
     "chosen": "w protokole: {count}/{limit}",
     "in_report": "w protokole",
+    "compact_note": "Raport na jednej stronie nie zawiera zrzutów. Pełny raport włączysz w Ustawieniach.",
     "zoom": "Powiększ zrzut: {caption}",
     "history": "Zrzuty ({count})"
   },
@@ -636,6 +637,7 @@
     "service_name_missing": "Brak nazwy serwisu", "logo_none": "bez logo",
     "group_protocols": "Protokoły", "report_pdf_default": "katalog programu",
     "report_open": "Otwieraj protokół po utworzeniu", "report_open_hint": "Po zapisaniu protokołu otwiera się jego PDF",
+    "report_compact": "Raport na jednej stronie", "report_compact_hint": "Skrócona wersja bez zrzutów ekranu. Wyłącz, aby tworzyć pełny raport.",
     "preview_title": "Podgląd nagłówka i stopki protokołu", "preview_nip": "NIP {nip}",
     "preview_body": "Dane zlecenia i telefonu klienta…", "preview_signature": "Podpis serwisanta",
     "preview_note": "Przybliżenie — gotowy PDF może wyglądać nieco inaczej.",

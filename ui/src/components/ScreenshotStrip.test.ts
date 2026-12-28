@@ -31,3 +31,21 @@ test('toggle, limit of 8 and zoom', async () => {
   await fireEvent.click(screen.getAllByRole('button', { name: /Powiększ zrzut/ })[0]);
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
+
+test('says that the one-page report has no screenshots, but keeps the choice', async () => {
+  const { ctl, s } = await renderWith(ScreenshotStrip, 'empty', { order: ORDER });
+  await ctl.takeScreenshot('R58T00TEST');
+  await ctl.loadShots(ORDER);
+  await tick();
+  const note = 'Raport na jednej stronie nie zawiera zrzutów. Pełny raport włączysz w Ustawieniach.';
+  expect(screen.getByText(note)).toBeTruthy();
+  const box = screen.getByRole('checkbox', { name: 'w protokole' }) as HTMLInputElement;
+  expect(box.disabled).toBe(false);
+  await fireEvent.click(box);
+  await flush();
+  await tick();
+  expect(screen.getByText('w protokole: 0/8')).toBeTruthy();
+  s.settings = { ...s.settings, report_compact: false };
+  await tick();
+  expect(screen.queryByText(note)).toBeNull();
+});

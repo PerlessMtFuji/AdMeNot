@@ -312,6 +312,7 @@ def test_new_keys_defaults(tmp_path):
     assert s.explorer_dest_mode == "last"
     assert s.explorer_dest_fixed is None
     assert s.report_open is True
+    assert s.report_compact is True
     assert s.transfers_dir is None
     assert s.transfer_roots == []
 
@@ -323,6 +324,7 @@ def test_new_keys_defaults(tmp_path):
     ("explorer_dest_mode", "ask", True), ("explorer_dest_mode", "other", False),
     ("explorer_dest_fixed", "relative/x", False),
     ("report_open", "yes", False), ("report_open", False, True),
+    ("report_compact", None, False), ("report_compact", False, True),
     ("verify_copies", 1, False), ("explorer_hidden", True, True), ("transfer_apps_default", None, False),
 ])
 def test_new_keys_validation(key, value, ok):

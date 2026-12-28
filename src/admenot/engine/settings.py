@@ -44,7 +44,7 @@ KEYS = ("lang", "mode", "adb_path", "backups_dir", "report_pdf_dir", "theme", "m
         "check_updates", "dismissed_update", "last_run_version", "retention_days",
         "apk_mode_default", "transfers_dir", "transfer_keep_days", "transfer_apps_default", "verify_copies",
         "explorer_hidden", "explorer_dest_mode", "explorer_dest_fixed", "report_open",
-        "backup_keep_days")
+        "backup_keep_days", "report_compact")
 # Klucze zmieniane tylko przez dedykowane funkcje (ostrzeżenie, zgody telemetrii), nigdy z ekranu
 # ustawień: UI nie może podstawić własnego ID instalacji ani „zaakceptować” ostrzeżenia bokiem.
 INTERNAL_KEYS = ("welcome_version", "welcome_at", "telemetry", "telemetry_packages",
@@ -123,6 +123,7 @@ class Settings:
     explorer_dest_mode: str = "last"
     explorer_dest_fixed: str | None = None
     report_open: bool = True
+    report_compact: bool = True  # protokół i raport przeniesienia na jednej stronie A4
     backup_keep_days: int | None = None  # kopie APK usuniętych aplikacji (engine/backups.py)
 
 
@@ -286,7 +287,7 @@ def _valid(key: str, value: Any) -> bool:
         return type(value) is int and value in TRANSFER_KEEP_DAYS
     if key == "explorer_dest_mode":
         return value in DEST_MODES
-    if key in ("transfer_apps_default", "verify_copies", "explorer_hidden", "report_open"):
+    if key in ("transfer_apps_default", "verify_copies", "explorer_hidden", "report_open", "report_compact"):
         return isinstance(value, bool)
     if key == "transfers_dir" and isinstance(value, str) and value.strip():
         return transfers_dir_ok(value.strip())

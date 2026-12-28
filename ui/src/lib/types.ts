@@ -46,6 +46,8 @@ export interface Settings {
   explorer_dest_mode: 'last' | 'fixed' | 'ask';
   explorer_dest_fixed: string | null;
   report_open: boolean;
+  /** Protokół i raport przeniesienia na jednej stronie A4 (bez zrzutów). */
+  report_compact: boolean;
   /** Po ilu dniach usuwać kopie APK usuniętych aplikacji; 0 = od razu po naprawie, null = razem ze zleceniem. */
   backup_keep_days: number | null;
   /** Ile telefonów ma zapamiętane „Ostatnio” w eksploratorze (wypełnia most). */

@@ -13,6 +13,7 @@ from typing import Any
 
 from admenot.engine import paths
 from admenot.engine.actions.planner import FIX_LEVEL
+from admenot.engine.backups import order_has_backup
 from admenot.engine.device_checks import SITE_NOTIFICATIONS
 from admenot.engine.journal.db import MAX_REPORT_SCREENSHOTS, Action, Journal, Order, unresolved
 
@@ -194,16 +195,24 @@ def _patch_is_old(patch: str | None, when: datetime) -> bool:
     return (when.date() - day).days > PATCH_MAX_AGE_DAYS
 
 
+def unfinished_rows(rows: Iterable[AppRow]) -> list[AppRow]:
+    return [r for r in rows if r.outcome in UNFINISHED]
+
+
+def needs_attention(rows: Iterable[AppRow]) -> list[AppRow]:
+    """Oznaczone aplikacje, których nie ruszano albo których cofnięcie (całe lub częściowe) zostawiło
+    na telefonie: wciąż wymagają uwagi klienta."""
+    return [r for r in rows
+            if r.outcome in ("none", "undone", "partially_undone") and r.verdict in FLAGGED]
+
+
 def _recommendations(rows: list[AppRow], device: DeviceBlock, created_at: datetime,
-                     scope: ScanScope | None) -> list[Recommendation]:
+                     scope: ScanScope | None, has_backup: bool) -> list[Recommendation]:
     recs: list[Recommendation] = []
-    unfinished = [r for r in rows if r.outcome in UNFINISHED]
+    unfinished = unfinished_rows(rows)
     if unfinished:
         recs.append(Recommendation("unfinished", {"apps": _names(unfinished)}))
-    # Aplikacja oznaczona do sprawdzenia, którą nie ruszano albo której cofnięcie (całe lub
-    # częściowe) zostawiło na telefonie, wciąż wymaga uwagi klienta.
-    left = [r for r in rows
-            if r.outcome in ("none", "undone", "partially_undone") and r.verdict in FLAGGED]
+    left = needs_attention(rows)
     if len(left) > MAX_NAMED:  # długa lista nazw w zaleceniu dublowałaby tabelę i listę
         recs.append(Recommendation("review_left_many", {"count": str(len(left))}))
     elif left:
@@ -211,7 +220,7 @@ def _recommendations(rows: list[AppRow], device: DeviceBlock, created_at: dateti
     if (scope is not None and scope.limited) or any(r.incomplete for r in rows):
         recs.append(Recommendation("incomplete_scan"))
     done = {r.level for r in rows if r.outcome == "done"}
-    if "remove" in done:
+    if "remove" in done and has_backup:  # bez kopii nie obiecujemy przywrócenia
         recs.append(Recommendation("removed"))
     if "disable" in done:
         recs.append(Recommendation("disabled"))
@@ -322,6 +331,7 @@ def build_protocol(journal: Journal, order_id: int, lang: str) -> Protocol:
             in_rows = len(scanned) - len(hidden)
             clean = snap["app_count"] - in_rows - incomplete_apps
     return Protocol(order.number, order.created_at, order.client_name, device, rows, clean,
-                    _recommendations(rows, device, order.created_at, scope), snap is not None,
+                    _recommendations(rows, device, order.created_at, scope,
+                                     order_has_backup(journal, order_id)), snap is not None,
                     lang, scope, _screenshots(journal, order_id), consent=_consent(snap),
                     manual=manual, phone_checks=_phone_checks(snap, all_actions))

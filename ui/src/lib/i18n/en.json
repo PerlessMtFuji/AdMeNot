@@ -603,6 +603,7 @@
     "strip_title": "Screenshots",
     "chosen": "in the report: {count}/{limit}",
     "in_report": "in the report",
+    "compact_note": "The one-page report has no screenshots. You can turn on the full report in Settings.",
     "zoom": "Enlarge screenshot: {caption}",
     "history": "Screenshots ({count})"
   },
@@ -636,6 +637,7 @@
     "service_name_missing": "Service name missing", "logo_none": "no logo",
     "group_protocols": "Reports", "report_pdf_default": "program folder",
     "report_open": "Open the report after it is created", "report_open_hint": "The PDF opens once the report is saved",
+    "report_compact": "One-page report", "report_compact_hint": "A short version without screenshots. Turn it off to create the full report.",
     "preview_title": "Report header and footer preview", "preview_nip": "Tax ID {nip}",
     "preview_body": "Order and customer phone details…", "preview_signature": "Technician signature",
     "preview_note": "An approximation — the finished PDF may look slightly different.",

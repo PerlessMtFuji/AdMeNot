@@ -650,3 +650,13 @@ test('Naprawa: removing backups now asks first and says what stayed', async () =
   await fireEvent.click(now());
   expect(ctl.clearBackups).not.toHaveBeenCalled();
 });
+
+test('Serwis: the one-page report is on by default and can be switched off', async () => {
+  const { bridge } = await renderWith(Settings, 'empty');
+  await open('Serwis i protokoły');
+  const toggle = screen.getByRole('switch', { name: 'Raport na jednej stronie' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText('Skrócona wersja bez zrzutów ekranu. Wyłącz, aby tworzyć pełny raport.')).toBeTruthy();
+  await fireEvent.click(toggle);
+  await vi.waitFor(() => expect(bridge.calls.at(-1)).toEqual({ method: 'save_settings', args: [{ report_compact: false }] }));
+});
