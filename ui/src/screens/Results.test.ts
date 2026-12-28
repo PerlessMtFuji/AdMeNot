@@ -443,6 +443,15 @@ describe('Results: missing data is never a plain "all clear" (final review I2/M2
     expect(screen.getByText('Brak kopii aplikacji.')).toBeTruthy();
   });
 
+  test('the same undo error twice shows both rows', async () => {
+    const { s } = await scanned('clean');
+    s.undoTarget = s.scan!.apps[0].package;
+    s.undoResult = { order: 'ZS', status: 'partially_undone', status_label: '', errors: ['Ten sam błąd', 'Ten sam błąd'],
+      admin_not_restored: false, sites_total: 0, sites_restored: 0, restored_sites: [], firefox_debugging: false, interrupted: [] };
+    await tick();
+    expect(screen.getAllByText('Ten sam błąd')).toHaveLength(2);
+  });
+
   test('low-data banner shows the hours; other profiles banner lists their ids', async () => {
     const { s } = await scanned();
     s.scan = { ...s.scan!, low_behavior_data: true, usage_window_h: 1.5,
