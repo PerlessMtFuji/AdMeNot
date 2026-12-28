@@ -1,4 +1,5 @@
 import { CATEGORY_ORDER } from './categories';
+import { compileSearch } from './search';
 import type { CheckBrowser, CheckSite, AppView, BackupResultView, Category, CopyView, DeviceCheck, DeviceEntry, EtaView, Finding, HistoryAction, HistoryOrder, Level, Mode, OrderResult, PlanApp, PlanLevel, PlanView, ScanView, Settings, StepEvent, TransferCategory, TransferOrderView, TransferProgress, TransferSelection, InventoryView, ExportFileView, ExportKind, StoredSelection, RestorePlanView, RestoreResultView, AppsResultView, AppsPlanView, AppsPlanItem, TelKind, TelPlanView, TelResultView, UndoSite, UploadChoiceView, UploadGroup, UpdateView, UserWait, Verdict } from './types';
 
 export type Phase = 'connect' | 'scanning' | 'results' | 'executing' | 'done'
@@ -41,12 +42,12 @@ const isNonPlay = (a: AppView) => !a.is_system && !a.from_play;
 export function visibleApps(apps: AppView[],
   opts: { showAll: boolean; verdict: Verdict | 'all'; query: string; categories?: Category[];
     source?: string | null }): AppView[] {
-  const q = opts.query.trim().toLowerCase();
+  const matches = compileSearch(opts.query);
   const cats = opts.categories ?? [];
   return apps.filter((a) =>
     (opts.showAll || a.verdict !== 'safe')
     && (opts.verdict === 'all' || a.verdict === opts.verdict)
-    && (!q || a.name.toLowerCase().includes(q) || a.package.toLowerCase().includes(q))
+    && matches(a)
     && (!cats.length || a.symptoms.some((sy) => cats.includes(sy.category)))
     && (!opts.source || (opts.source === SOURCE_NON_PLAY ? isNonPlay(a) : a.source.label === opts.source)));
 }

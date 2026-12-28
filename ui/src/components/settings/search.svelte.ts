@@ -1,13 +1,9 @@
 import { getContext, setContext } from 'svelte';
+import { fold } from '../../lib/fold';
 
 const KEY = 'settingsSearch';
 
 export type SettingsSearch = { query: string; matches(q: string, text: string): boolean };
-
-/** Bez diakrytyków i wielkości liter; `ł` nie rozkłada się w NFD, więc osobno. */
-function fold(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/gi, 'l').toLowerCase();
-}
 
 export function matches(q: string, text: string): boolean {
   const needle = fold(q).trim();
