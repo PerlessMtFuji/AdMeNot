@@ -9,6 +9,8 @@ from __future__ import annotations
 import contextlib
 import os
 import shutil
+import threading
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -46,15 +48,31 @@ def backup_state(path: Path) -> BackupState:
     return "gone" if path.parent.parent.is_dir() else "unknown"
 
 
-def backup_states() -> Callable[[Path], BackupState]:
+def _is_dir_within(path: Path, wait: float) -> bool:
+    """`is_dir`, na które czekamy najwyżej `wait` sekund; bez odpowiedzi folder uznajemy za niedostępny."""
+    found: list[bool] = []
+    thread = threading.Thread(target=lambda: found.append(path.is_dir()), daemon=True, name="admenot-backup-dir")
+    thread.start()
+    thread.join(wait)
+    return bool(found and found[0])
+
+
+def backup_states(wait: float | None = None) -> Callable[[Path], BackupState]:
     """`backup_state` dla wielu kopii naraz: folder telefonu sprawdzany raz, bo każde pytanie
-    niedostępnego zasobu sieciowego trwa sekundy."""
+    niedostępnego zasobu sieciowego trwa sekundy. `wait`: tyle sekund czekamy łącznie na wszystkie foldery."""
     phones: dict[Path, bool] = {}
+    left = wait
 
     def state(path: Path) -> BackupState:
+        nonlocal left
         phone = path.parent.parent
         if phone not in phones:
-            phones[phone] = phone.is_dir()
+            if left is None:
+                phones[phone] = phone.is_dir()
+            else:
+                start = time.monotonic()
+                phones[phone] = _is_dir_within(phone, left)
+                left = max(0.0, left - (time.monotonic() - start))
         return backup_state(path) if phones[phone] else "unknown"
 
     return state
@@ -72,11 +90,15 @@ def _size(path: Path) -> int:
     return total
 
 
+def _trash(path: Path) -> Path:
+    return path.with_name(TRASH_PREFIX + path.name)
+
+
 def remove_backup(path: Path, package: str) -> bool:
     """Usuwa kopię w całości albo wcale: najpierw zmiana nazwy, która nie udaje się przy otwartym pliku."""
     if path.parent.name != package:
         return False
-    trash = path.with_name(TRASH_PREFIX + path.name)
+    trash = _trash(path)
     shutil.rmtree(trash, ignore_errors=True)  # resztka po przerwanym usuwaniu
     if not _is_backup(path, package):
         return False
@@ -126,6 +148,9 @@ def clear(journal: Journal, *, before: datetime | None = None, order_id: int | N
         if before is not None and any(ref.created_at >= before for ref in refs):
             continue
         path = Path(refs[0].dir)
+        if state(path) == "gone" and path.parent.name == refs[0].package:
+            shutil.rmtree(_trash(path), ignore_errors=True)  # program zamknięto w trakcie usuwania
+            continue
         if state(path) != "present" or not _is_backup(path, refs[0].package):
             continue
         if _settled(refs):
@@ -142,6 +167,9 @@ def clear(journal: Journal, *, before: datetime | None = None, order_id: int | N
                 for key in keys:
                     refs = fresh.get(key, [])
                     if not refs or not _settled(refs):
+                        continue
+                    if before is not None and any(ref.created_at >= before for ref in refs):
+                        left -= 1  # w międzyczasie skończyła się nowa naprawa: kopia jest za młoda
                         continue
                     path = Path(refs[0].dir)
                     try:

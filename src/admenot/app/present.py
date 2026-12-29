@@ -412,6 +412,9 @@ def _browser_fallback(package: str, browsers: dict[str, str | None]) -> str | No
     return None if name == package else name
 
 
+BACKUP_WAIT_S = 1.5  # folder kopii na wyłączonym dysku sieciowym odpowiada po kilkudziesięciu sekundach
+
+
 def history_view(journal: Journal, serial: str | None, serials: list[str],
                  lang: str) -> dict[str, Any]:
     devices = []
@@ -421,7 +424,7 @@ def history_view(journal: Journal, serial: str | None, serials: list[str],
     if serial is None:
         return {"serial": None, "serials": serials, "devices": devices, "orders": []}
     interrupted = {o.id for o in journal.interrupted_orders(serial)}
-    state = backup_states()
+    state = backup_states(wait=BACKUP_WAIT_S)
     orders = []
     for o in journal.orders_for(serial):
         actions = journal.actions(o.id)

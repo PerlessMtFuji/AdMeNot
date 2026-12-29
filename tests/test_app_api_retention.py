@@ -1,3 +1,4 @@
+import threading
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -238,3 +239,40 @@ def test_unplugged_backup_drive_is_not_a_removed_backup():
     api.execute(REMOVE, [])
     backups_dir().rename(backups_dir().with_name("odlaczony"))
     assert _gone(api) == {"com.wlive.forecast": False}
+
+
+def test_backup_cleanup_does_not_hold_the_window(monkeypatch):
+    # Folder kopii na wyłączonym dysku sieciowym odpowiada po kilkudziesięciu sekundach.
+    from admenot.app import api as api_module
+
+    save_settings({"backup_keep_days": 7})
+    started, release = threading.Event(), threading.Event()
+
+    def clear(*args, **kw):
+        started.set()
+        release.wait(10)
+
+    monkeypatch.setattr(api_module.backups, "clear", clear)
+    opened = threading.Event()
+    made = []
+    worker = threading.Thread(target=lambda: (made.append(make_api(make_cli_phone(), sync=False)[0]), opened.set()))
+    worker.start()
+    try:
+        assert started.wait(10)
+        assert opened.wait(5)
+    finally:
+        release.set()
+        worker.join(10)
+        made[0]._purge_stop.set()
+
+
+def test_history_waits_only_a_moment_for_the_backup_folder(monkeypatch):
+    from admenot.app import present
+
+    _phone, api, _rec = _ready(None)
+    api.execute(REMOVE, [])
+    asked = []
+    real = present.backup_states
+    monkeypatch.setattr(present, "backup_states", lambda **kw: asked.append(kw) or real(**kw))
+    assert api.history(SERIAL)["orders"]
+    assert asked == [{"wait": present.BACKUP_WAIT_S}]

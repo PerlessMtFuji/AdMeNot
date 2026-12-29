@@ -550,6 +550,11 @@ class Api(ExplorerMixin):
         self._explorer_setup(explorer_media, explorer_temp, explorer_clipboard)
         self._clean_screenshots()
         self._purge_old_data()
+        # W tle: folder kopii na wyłączonym dysku sieciowym wstrzymałby otwarcie okna o kilkadziesiąt sekund.
+        if sync_jobs:
+            self._purge_backups(overdue=True)
+        else:
+            threading.Thread(target=self._purge_backups, args=(True,), daemon=True, name="admenot-backup-purge").start()
         # Zegar dobowy: okno bywa otwarte dniami, a kopie po terminie (`transfer_keep_days`) mają
         # zniknąć. Testy (`sync_jobs`) go nie uruchamiają — każdy `Api` zostawiałby wątek do końca procesu.
         if transfer_purge_s and not sync_jobs:
@@ -605,7 +610,6 @@ class Api(ExplorerMixin):
             retention.prune_logs(logs_dir(), now)
         except Exception as exc:  # noqa: BLE001 — sprzątanie nie może zablokować startu okna
             log_exception(exc)
-        self._purge_backups(overdue=True)
         self._undo_stale_reopens()
         self._purge_transfers()
 

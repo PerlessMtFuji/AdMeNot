@@ -1,4 +1,8 @@
+import threading
+import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -192,3 +196,47 @@ def test_usage_counts_each_directory_once(journal, tmp_path):
     _order(journal, shared)
     _order(journal, held, status="failed", order_status="failed")
     assert backups.usage(journal) == BackupUsage(2, 2 * SIZE, 1, SIZE)
+
+
+def test_a_fresh_order_made_while_waiting_for_the_phone_keeps_the_backup(journal, tmp_path, clock, monkeypatch):
+    folder = _backup(tmp_path)
+    clock["t"] = NOW - timedelta(days=10)
+    _order(journal, folder)
+    clock["t"] = NOW
+
+    @contextmanager
+    def lock_after_a_repair(path, serial):
+        _order(journal, folder)  # naprawa skończyła się między odczytem dziennika a blokadą
+        yield
+
+    monkeypatch.setattr(backups, "device_lock", lock_after_a_repair)
+    assert backups.clear(journal, before=NOW - timedelta(days=7)).deleted == 0
+    assert folder.exists()
+
+
+def test_leftover_without_its_backup_is_removed(journal, tmp_path):
+    # Program zamknięty w trakcie usuwania: kopii już nie ma, został folder po zmianie nazwy.
+    folder = _backup(tmp_path)
+    _order(journal, folder)
+    folder.rename(folder.with_name(".del-7"))
+    assert backups.clear(journal) == Cleared(0, 0, 0)
+    assert list(folder.parent.iterdir()) == []
+
+
+def test_silent_network_share_does_not_hold_the_answer(tmp_path, monkeypatch):
+    folder, other = _backup(tmp_path), tmp_path / "backups" / "dev2" / "com.ad" / "7"
+    release, real = threading.Event(), Path.is_dir
+
+    def is_dir(self, **kw):
+        if self.name.startswith("dev"):
+            release.wait(10)
+        return real(self, **kw)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    state = backups.backup_states(wait=0.2)
+    start = time.monotonic()
+    try:
+        assert [state(folder), state(folder), state(other)] == ["unknown"] * 3
+        assert time.monotonic() - start < 2  # czas czekania jest wspólny dla wszystkich folderów
+    finally:
+        release.set()
