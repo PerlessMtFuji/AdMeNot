@@ -2622,7 +2622,8 @@
          "reason": null
         }
        ],
-       "play_installer": true
+       "play_installer": true,
+       "failed_codes": {}
       },
       "apps_error": null,
       "order": "ZS/2026/0926/01",

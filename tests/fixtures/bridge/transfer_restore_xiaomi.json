@@ -2083,7 +2083,8 @@
          "reason": "user_restricted"
         }
        ],
-       "play_installer": false
+       "play_installer": false,
+       "failed_codes": {}
       },
       "apps_error": null,
       "order": "ZS/2026/0926/01",

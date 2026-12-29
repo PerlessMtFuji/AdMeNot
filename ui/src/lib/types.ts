@@ -793,6 +793,7 @@ export interface AppsResultView {
   stopped: boolean;
   rows: AppsResultRow[];
   play_installer: boolean;
+  failed_codes?: Record<string, number>; // jak `codes`, bez pominiętych aplikacji
 }
 
 /** Postęp etapu „Aplikacje” (`transfer:apps_progress`). */
