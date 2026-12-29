@@ -383,6 +383,9 @@ def _undo(adb: AdbTransport, journal: Journal, order_id: int, package: str | Non
     # Aplikacje, które to zlecenie odinstalowało: ich brak na telefonie to nasza zmiana.
     removed = {a.package for a in everything if a.status == "done"
                and a.step["kind"] == "installed" and a.step["params"].get("installed") == "0"}
+    # Od razu, nie na końcu: cofanie przerwane odłączeniem albo zamknięciem programu wróci po kopie APK,
+    # a zlecenie „done” pozwala je sprzątnąć (`Journal.backup_refs`).
+    journal.set_order_status(order_id, "partially_undone")
     run = _UndoRun(adb, journal, options, removed)
     errors, installed = run.errors, run.installed
     stopped = False
