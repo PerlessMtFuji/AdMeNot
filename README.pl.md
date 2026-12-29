@@ -55,7 +55,7 @@ Plan jest przechowywany zaszyfrowany na serwerze AdMeNot przez godzinę i odczyt
 
 ### Naprawa, protokół i cofanie
 
-AdMeNot wykonuje kroki i sprawdza każdy z nich. Administrator urządzenia wymaga jednego ruchu na telefonie — program mówi jakiego. Gdy kabel wypadnie w trakcie naprawy, po ponownym podłączeniu zlecenie da się dokończyć albo cofnąć. Zakończone zlecenie dostaje protokół serwisowy w PDF z nazwą i logo serwisu oraz zrzutami ekranu.
+AdMeNot wykonuje kroki i sprawdza każdy z nich. Administrator urządzenia wymaga jednego ruchu na telefonie — program mówi jakiego. Gdy kabel wypadnie w trakcie naprawy, po ponownym podłączeniu zlecenie da się dokończyć albo cofnąć. Zakończone zlecenie dostaje jednostronicowy protokół serwisowy w PDF z nazwą i logo serwisu; pełną wersję ze zrzutami ekranu włącza się w Ustawieniach.
 
 <img src="docs/img/pl/done.png" alt="Telefon naprawiony: każdy krok sprawdzony" width="49%"> <img src="docs/img/pl/history.png" alt="Historia zleceń z protokołem i cofaniem" width="49%">
 
@@ -258,7 +258,7 @@ Praca nad samym UI, bez telefonu i Pythona (atrapa mostu odtwarza nagrane scenar
 
 - `service` — zapisuje dane serwisu (nazwa, adres, telefon, logo) do protokołu, np. `admenot service --name "…"`.
 - `report` — tworzy protokół serwisowy (PDF i HTML) dla zlecenia z dziennika, np. `admenot report --order ZS/…`.
-- `screenshot` — zrzut ekranu telefonu: `--order ZS/…` zapisuje go w zleceniu (trafia do protokołu), `--out plik.png` zapisuje tylko plik.
+- `screenshot` — zrzut ekranu telefonu: `--order ZS/…` zapisuje go w zleceniu (trafia do pełnego protokołu), `--out plik.png` zapisuje tylko plik.
 - `selfcheck` — sprawdza, czy program ma wszystkie pliki (dane, narzędzia, UI); `--device --reference plik` porównuje skan telefonu z wynikiem `scan --apk --all`.
 
 ### Wydanie

@@ -55,7 +55,7 @@ The plan is stored encrypted on the AdMeNot server for one hour and only the key
 
 ### Repair, report and undo
 
-AdMeNot runs the steps and verifies each one. Device administrators need one tap on the phone — the program says which. If the cable comes out mid-repair, reconnect the phone and the order can be finished or undone. The finished order gets a PDF service report with the shop's name, logo and screenshots.
+AdMeNot runs the steps and verifies each one. Device administrators need one tap on the phone — the program says which. If the cable comes out mid-repair, reconnect the phone and the order can be finished or undone. The finished order gets a PDF service report on one page, with the shop's name and logo; the full version with screenshots can be turned on in Settings.
 
 <img src="docs/img/en/done.png" alt="Phone fixed: every step verified" width="49%"> <img src="docs/img/en/history.png" alt="Order history with report and undo" width="49%">
 
@@ -258,7 +258,7 @@ Working on the UI alone, without a phone or Python (a fake bridge replays record
 
 - `service` — saves the repair shop's details (name, address, phone, logo) for the service report, e.g. `admenot service --name "…"`.
 - `report` — creates the service report (PDF and HTML) for an order from the journal, e.g. `admenot report --order ZS/…`.
-- `screenshot` — phone screenshot: `--order ZS/…` stores it in the order (it goes into the report), `--out file.png` saves just the file.
+- `screenshot` — phone screenshot: `--order ZS/…` stores it in the order (it goes into the full report), `--out file.png` saves just the file.
 - `selfcheck` — checks that the program has all its files (data, tools, UI); `--device --reference file` compares a phone scan with the output of `scan --apk --all`.
 
 ### Release
