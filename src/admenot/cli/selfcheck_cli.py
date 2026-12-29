@@ -169,15 +169,17 @@ DEVICE_MESSAGES = {
     "en": {"same": "The bundle scan matches the reference.",
            "differs": "The bundle scan differs from the reference:"},
 }
+# Liczby zależne od chwili skanu: czas pracy telefonu i godziny statystyk z ostrzeżenia `low_data` (cli/main.py).
 UPTIME = re.compile(r"uptime \d+(?:\.\d+)? h")
+STATS_HOURS = re.compile(r"(?<=\(statystyki z )\d+(?:\.\d+)?(?= h )|(?<=\()\d+(?:\.\d+)?(?= h of statistics )")
 
 
 def _normalized(text: str) -> list[str]:
-    return [UPTIME.sub("uptime ? h", line).rstrip() for line in text.splitlines()]
+    return [STATS_HOURS.sub("#", UPTIME.sub("uptime ? h", line)).rstrip() for line in text.splitlines()]
 
 
 def scan_diff(reference: str, actual: str) -> list[str]:
-    """Linie, którymi różnią się skany (czas pracy telefonu pominięty); [] = skany równe."""
+    """Linie, którymi różnią się skany (czas pracy telefonu i godziny statystyk pominięte); [] = skany równe."""
     diff = difflib.unified_diff(_normalized(reference), _normalized(actual), n=0, lineterm="")
     return [line for line in diff if line[:1] in "+-" and not line.startswith(("+++", "---"))]
 

@@ -79,6 +79,14 @@ def test_scan_diff_ignores_uptime_only():
     assert selfcheck_cli.scan_diff(ref, other) == ["-  10  Reklamy  com.a", "+  12  Reklamy  com.a"]
 
 
+def test_scan_diff_ignores_the_hours_of_statistics_but_not_the_warning():
+    for lang in ("pl", "en"):
+        ref = cli_main._msg(lang, "low_data", hours="23.9")
+        assert selfcheck_cli.scan_diff(ref, cli_main._msg(lang, "low_data", hours="23.8")) == []
+        assert len(selfcheck_cli.scan_diff(ref, "")) == 1  # samo ostrzeżenie zniknęło
+        assert selfcheck_cli.scan_diff(ref, cli_main._msg(lang, "low_data", hours="?"))
+
+
 def test_device_check_compares_the_scan_with_the_reference(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "data"))
     real_scan = cli_main._scan
