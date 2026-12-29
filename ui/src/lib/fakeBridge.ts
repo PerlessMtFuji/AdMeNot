@@ -107,13 +107,14 @@ export function createFakeBridge(name: string,
     welcome_version: options.welcome ? null : 1, welcome_current: 1, telemetry: false, telemetry_packages: false,
     telemetry_id: null, telemetry_delete_pending: false, donate_reminders: true, apk_mode_default: 'full',
     transfers_dir: null, transfer_keep_days: 7, transfer_apps_default: true, verify_copies: false,
-    explorer_hidden: false, explorer_dest_mode: 'last', explorer_dest_fixed: null, report_open: true,
+    explorer_hidden: false, explorer_dest_mode: 'last', explorer_dest_fixed: null, report_open: true, report_compact: true, backup_keep_days: null,
     explorer_recent_phones: 0 };
   let service: ServiceInfo = { name: null, address: null, phone: null, logo: null, email: null, nip: null,
     website: null, technician: null, footer: null };
   let lastScan: ScanView | null = null;
   let mirror: { serial: string | null; state: string } = { serial: null, state: 'stopped' };
   let update: UpdateView = { available: null, dismissed: false, retired: null, updated_to: null, updated_notes: null, installable: true };
+  let backups = { count: 41, size_bytes: 3.2 * 1024 ** 3, removable: 38, removable_bytes: 3 * 1024 ** 3 };
   const shots: ShotView[] = [];
   let crashes: CrashSummary[] = [];
   let crashStartup: string[] = [];
@@ -303,6 +304,13 @@ export function createFakeBridge(name: string,
         return { job_id: 'job-deep' };
       case 'clear_apk_cache':
         return { freed_bytes: 3.4 * 1024 ** 3, left_bytes: 0 };
+      case 'backup_usage':
+        return { ...backups };
+      case 'clear_backups': {
+        const { count, size_bytes, removable, removable_bytes } = backups;
+        backups = { count: count - removable, size_bytes: size_bytes - removable_bytes, removable: 0, removable_bytes: 0 };
+        return { deleted: removable, freed_bytes: removable_bytes, kept: count - removable };
+      }
       case 'rerender':
         return { scan: lastScan };
       case 'list_devices':

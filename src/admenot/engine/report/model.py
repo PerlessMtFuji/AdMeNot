@@ -55,11 +55,6 @@ class ScanScope:
     usage_window_h: float | None
     incomplete_apps: int  # aplikacje `safe` z oceną niepełną (poza tabelą)
 
-    @property
-    def limited(self) -> bool:
-        return (bool(self.other_profiles) or not self.profiles_known or self.low_behavior_data
-                or self.incomplete_apps > 0)
-
 
 @dataclass(frozen=True)
 class Recommendation:
@@ -194,26 +189,28 @@ def _patch_is_old(patch: str | None, when: datetime) -> bool:
     return (when.date() - day).days > PATCH_MAX_AGE_DAYS
 
 
-def _recommendations(rows: list[AppRow], device: DeviceBlock, created_at: datetime,
-                     scope: ScanScope | None) -> list[Recommendation]:
+def unfinished_rows(rows: Iterable[AppRow]) -> list[AppRow]:
+    return [r for r in rows if r.outcome in UNFINISHED]
+
+
+def needs_attention(rows: Iterable[AppRow]) -> list[AppRow]:
+    """Oznaczone aplikacje, których nie ruszano albo których cofnięcie (całe lub częściowe) zostawiło
+    na telefonie: wciąż wymagają uwagi klienta."""
+    return [r for r in rows
+            if r.outcome in ("none", "undone", "partially_undone") and r.verdict in FLAGGED]
+
+
+def _recommendations(rows: list[AppRow], device: DeviceBlock, created_at: datetime) -> list[Recommendation]:
     recs: list[Recommendation] = []
-    unfinished = [r for r in rows if r.outcome in UNFINISHED]
+    unfinished = unfinished_rows(rows)
     if unfinished:
         recs.append(Recommendation("unfinished", {"apps": _names(unfinished)}))
-    # Aplikacja oznaczona do sprawdzenia, którą nie ruszano albo której cofnięcie (całe lub
-    # częściowe) zostawiło na telefonie, wciąż wymaga uwagi klienta.
-    left = [r for r in rows
-            if r.outcome in ("none", "undone", "partially_undone") and r.verdict in FLAGGED]
+    left = needs_attention(rows)
     if len(left) > MAX_NAMED:  # długa lista nazw w zaleceniu dublowałaby tabelę i listę
         recs.append(Recommendation("review_left_many", {"count": str(len(left))}))
     elif left:
         recs.append(Recommendation("review_left", {"apps": _names(left)}))
-    if (scope is not None and scope.limited) or any(r.incomplete for r in rows):
-        recs.append(Recommendation("incomplete_scan"))
-    done = {r.level for r in rows if r.outcome == "done"}
-    if "remove" in done:
-        recs.append(Recommendation("removed"))
-    if "disable" in done:
+    if any(r.level == "disable" and r.outcome == "done" for r in rows):
         recs.append(Recommendation("disabled"))
     if _patch_is_old(device.security_patch, created_at):
         recs.append(Recommendation("old_patch", {"date": device.security_patch or ""}))
@@ -322,6 +319,6 @@ def build_protocol(journal: Journal, order_id: int, lang: str) -> Protocol:
             in_rows = len(scanned) - len(hidden)
             clean = snap["app_count"] - in_rows - incomplete_apps
     return Protocol(order.number, order.created_at, order.client_name, device, rows, clean,
-                    _recommendations(rows, device, order.created_at, scope), snap is not None,
+                    _recommendations(rows, device, order.created_at), snap is not None,
                     lang, scope, _screenshots(journal, order_id), consent=_consent(snap),
                     manual=manual, phone_checks=_phone_checks(snap, all_actions))

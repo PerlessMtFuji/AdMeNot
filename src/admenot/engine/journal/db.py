@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import groupby
 from pathlib import Path
 from typing import Any, Self
 
@@ -151,6 +153,18 @@ class Action:
     status: str
     ts: datetime
     error: str | None
+
+
+@dataclass(frozen=True)
+class BackupRef:
+    """Użycie katalogu kopii APK przez jedno zlecenie. `settled`: to zlecenie już kopii nie potrzebuje."""
+
+    dir: str
+    package: str
+    order_id: int
+    serial: str
+    created_at: datetime
+    settled: bool
 
 
 @dataclass(frozen=True)
@@ -432,6 +446,40 @@ class Journal:
         for (text,) in self._db.execute("SELECT step FROM actions WHERE order_id IS NOT ?", (exclude,)):
             params = json.loads(text).get("params") or {}
             found.update(params[key] for key in ("dir", "backup_dir") if params.get(key))
+        return found
+
+    def backup_refs(self) -> list[BackupRef]:
+        """Kopie APK z kroków zleceń, po jednym wpisie na (katalog, zlecenie).
+
+        Aplikacja jest rozliczona, gdy zlecenie nie ma kroków `pending` i albo aplikację przywrócono, albo
+        żaden jej krok nie jest `failed`. Zlecenie częściowo cofnięte trzyma kopie nieprzywróconych
+        aplikacji: dziennik nie odróżnia nieudanego cofnięcia od niewykonanego."""
+        rows = self._db.execute(
+            "SELECT o.id, o.device_serial, o.created_at, o.status AS order_status, a.package, a.status, a.step"
+            " FROM orders o JOIN actions a ON a.order_id = o.id ORDER BY o.id, a.id")
+        found: list[BackupRef] = []
+        for _, group in groupby(rows, key=lambda row: row["id"]):
+            steps = [(row, json.loads(row["step"])) for row in group]
+            order = steps[0][0]
+            pending = any(row["status"] == "pending" for row, _ in steps)
+            dirs: dict[str, str] = {}
+            failed, removals = set(), defaultdict(list)
+            for row, step in steps:
+                params = step.get("params") or {}
+                for key in ("dir", "backup_dir"):
+                    if params.get(key):
+                        dirs.setdefault(params[key], row["package"])
+                if row["status"] == "failed":
+                    failed.add(row["package"])
+                if step.get("kind") == "installed":
+                    removals[row["package"]].append(row["status"])
+            for path, package in dirs.items():
+                statuses = removals.get(package, [])
+                restored = bool(statuses) and all(status == "undone" for status in statuses)
+                settled = not pending and (restored or (
+                    package not in failed and order["order_status"] != "partially_undone"))
+                found.append(BackupRef(path, package, order["id"], order["device_serial"],
+                                       datetime.fromisoformat(order["created_at"]), settled))
         return found
 
     # --- akcje --------------------------------------------------------------------------------

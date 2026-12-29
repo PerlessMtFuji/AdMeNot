@@ -40,6 +40,7 @@ from admenot.engine.texts import (
 from admenot.engine.workflow import (
     OrderInterrupted,
     Runner,
+    clear_backups_after_repair,
     clear_cache_after_repair,
     execute_order,
     plan_order,
@@ -84,6 +85,7 @@ MSG: dict[str, dict[str, str]] = {
         "cache_no_disk": "Pamięć podręczna APK: {mb:.0f} MB w {path}. Limit {limit:.0f} GB "
                          "(nie udało się odczytać wolnego miejsca na dysku).",
         "cache_after_repair": "Usunięto pamięć podręczną APK po naprawie ({mb:.0f} MB).",
+        "backups_after_repair": "Usunięto kopie usuniętych aplikacji: {count} ({mb:.0f} MB).",
         "cache_cleaned": "Usunięto pamięć podręczną APK ({mb:.0f} MB) z {path}. "
                          "Kopie zapasowe zostały.",
     },
@@ -121,6 +123,7 @@ MSG: dict[str, dict[str, str]] = {
         "cache_no_disk": "APK cache: {mb:.0f} MB in {path}. Limit {limit:.0f} GB "
                          "(could not read free disk space).",
         "cache_after_repair": "Removed the APK cache after the repair ({mb:.0f} MB).",
+        "backups_after_repair": "Removed backups of removed apps: {count} ({mb:.0f} MB).",
         "cache_cleaned": "Removed the APK cache ({mb:.0f} MB) from {path}. Backups were kept.",
     },
 }
@@ -254,8 +257,11 @@ def _execute_and_report(adb: AdbTransport, journal: Journal, order: Order, optio
         donate.count_success()  # licznik obejmuje pracę w CLI; przypomnienie pokazuje tylko GUI
     freed = clear_cache_after_repair(result, load_settings(), options.apk_cache_dir
                                      or default_cache_dir())
-    if freed is not None:
+    if freed:
         print(_m(lang, "cache_after_repair", mb=freed / 1e6))
+    cleared = clear_backups_after_repair(journal, result, load_settings())
+    if cleared is not None and cleared.deleted:
+        print(_m(lang, "backups_after_repair", count=cleared.deleted, mb=cleared.freed_bytes / 1e6))
     print(_m(lang, "order", number=order.number))
     return code
 

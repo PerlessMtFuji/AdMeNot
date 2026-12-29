@@ -5,9 +5,15 @@
 <title>{{ t.title }} {{ p.number }}</title>
 <style>
 {% include "transfer.css" %}
+{% if compact %}
+{% include "transfer_compact.css" %}
+{% endif %}
 </style>
 </head>
 <body>
+{% if compact %}
+<div class="sheet"{% if clip %} style="height: {{ sheet_mm }}mm; overflow: hidden"{% endif %}>
+{% endif %}
 {% macro icon(key) %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {%- if key == "contacts" %}<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>
 {%- elif key == "sms" %}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>
@@ -45,7 +51,7 @@
 
 {% if tiles %}
 <h2>{{ t.data_title }}</h2>
-<div class="tiles">
+<div class="tiles{% if compact and tiles|length > 6 %} four{% endif %}">
 {% for x in tiles %}
   <div class="tile {{ x.tone }}">
     <div class="top"><span class="ic">{{ icon(x.key) }}</span>{{ x.name }}</div>
@@ -56,12 +62,15 @@
 </div>
 {% endif %}
 
-{% if p.data_problems %}
+{% if data_problems %}
 <h2>{{ t.fail_title }}</h2>
 <ul class="prob">
-{% for name, reason in p.data_problems %}
+{% for name, reason in data_problems %}
   <li><b>{{ name }}</b><span class="r">{{ reason }}</span></li>
 {% endfor %}
+{% if data_more %}
+  <li><span class="s">{{ data_more }}</span></li>
+{% endif %}
 </ul>
 {% endif %}
 
@@ -75,21 +84,29 @@
   {% for name, reason in problems %}
     <li><b>{{ name }}</b><span class="r">{{ reason }}</span></li>
   {% endfor %}
-  {% if problems_more %}<li><span class="s">{{ t.problems_more.format(n=problems_more) }}</span></li>{% endif %}
+  {% if problems_more %}<li><span class="s">{{ problems_more }}</span></li>{% endif %}
   </ul>
   {% endif %}
   {% if malicious %}<p class="names">{{ malicious }}</p>{% endif %}
 </div>
 {% endif %}
 
+{% if boxes %}
 <div class="two">
   <div class="box"><span class="lbl">{{ t.cannot_title }}</span><ul>{% for x in t.cannot %}<li>{{ x }}</li>{% endfor %}</ul></div>
   <div class="box"><span class="lbl">{{ t.info_title }}</span><ul>{% for x in info %}<li>{{ x }}</li>{% endfor %}</ul></div>
 </div>
+{% else %}
+<p class="names short"><b>{{ t.cannot_title }}:</b> {{ t.cannot | join("; ") }}.</p>
+<p class="names short"><b>{{ t.info_title }}:</b> {{ info | join(" ") }}</p>
+{% endif %}
 
 {% if copy_line %}<p class="priv">{{ copy_line }}</p>{% endif %}
 <div class="sign"><div><b class="tech">{{ service.technician or "" }}</b><span></span>{{ t.signature_service }}</div><div><b class="tech"></b><span></span>{{ t.signature_client }}</div></div>
 {% if footer %}<p class="svc-footer">{{ footer }}</p>{% endif %}
 <p class="foot">{{ generated }}</p>
+{% if compact %}
+</div>
+{% endif %}
 </body>
 </html>

@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -113,6 +113,7 @@ class AppsResult:
     stopped: bool
     rows: list[dict[str, Any]]  # {"package", "label", "status", "reason"} dla każdej wybranej
     play_installer: bool  # każde wysłane polecenie instalacji miało `-i com.android.vending` (i jakieś wysłano)
+    failed_codes: dict[str, int] = field(default_factory=dict)  # `codes` bez pominiętych: same nieudane instalacje
 
 
 def apk_sdk(base: Path) -> tuple[int | None, int | None]:
@@ -411,6 +412,7 @@ class _Installer:
         skipped: Counter[str] = Counter()
         failed: Counter[str] = Counter()
         codes: Counter[str] = Counter()
+        failed_codes: Counter[str] = Counter()
         for c in self.chosen:
             st, reason, code = status.get(c.package, ("pending", None, None))
             if st == "installed":
@@ -421,12 +423,14 @@ class _Installer:
                 skipped[reason or "unknown"] += 1
             elif st == "failed":
                 failed[reason or "failed"] += 1
+                if code:
+                    failed_codes[code] += 1
             if code and st in ("skipped", "failed"):
                 codes[code] += 1
             rows.append({"package": c.package, "label": c.label, "status": st, "reason": reason})
         return AppsResult(len(self.chosen), installed, exists, dict(skipped), dict(failed), dict(codes),
                           self.blocked, self.stopped, rows,
-                          self.sent > 0 and self.sent == self.sent_with_installer)
+                          self.sent > 0 and self.sent == self.sent_with_installer, dict(failed_codes))
 
 
 def run_install(adb: AppInstallAdb, device: DeviceInfo, copy: CopyDir, plan: AppsPlan,

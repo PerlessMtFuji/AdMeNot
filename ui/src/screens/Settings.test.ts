@@ -185,7 +185,7 @@ test('Naprawa: APK cache bar, limit list, clear after repair and clear now', asy
   expect(limit.value).toBe('10');
   await fireEvent.change(limit, { target: { value: '5' } });
   await vi.waitFor(() => expect(bridge.calls).toContainEqual({ method: 'save_settings', args: [{ apk_cache_limit_gb: 5 }] }));
-  await fireEvent.click(screen.getByRole('switch', { name: 'Czyść po zakończonej naprawie' }));
+  await fireEvent.click(screen.getByRole('switch', { name: 'Czyść pliki analizy po naprawie' }));
   await vi.waitFor(() => expect(bridge.calls.at(-1)).toEqual({ method: 'save_settings', args: [{ apk_cache_clear_after_repair: true }] }));
   await fireEvent.click(screen.getByRole('button', { name: 'Wyczyść teraz' }));
   expect(await screen.findByText(/Usunięto 3,4 GB/)).toBeTruthy();
@@ -607,4 +607,56 @@ test('Prywatność: „Pokaż ostrzeżenie o ryzyku” opens the warning dialog'
   await open('Prywatność i dane');
   await fireEvent.click(screen.getByRole('button', { name: 'Pokaż ostrzeżenie o ryzyku' }));
   await screen.findByText('AdMeNot jest w wersji beta i może zawierać błędy.');
+});
+
+test('Naprawa: backups show their size and the keep period is saved', async () => {
+  const { bridge } = await renderWith(Settings, 'empty');
+  await open('Naprawa');
+  expect(await screen.findByText('Zajęte: 3,2 GB · 41 kopii')).toBeTruthy();
+  const keep = screen.getByLabelText('Usuwaj kopie') as HTMLSelectElement;
+  expect([...keep.options].map((o) => o.textContent)).toEqual(
+    ['Razem ze zleceniem', 'Po 7 dniach', 'Po 30 dniach', 'Od razu po naprawie']);
+  expect(keep.selectedOptions[0].textContent).toBe('Razem ze zleceniem');
+  const choose = async (label: string, value: number | null) => {
+    await fireEvent.change(keep, { target: { value: [...keep.options].find((o) => o.textContent === label)!.value } });
+    await vi.waitFor(() => expect(bridge.calls.at(-1)).toEqual({ method: 'save_settings', args: [{ backup_keep_days: value }] }));
+  };
+  await choose('Od razu po naprawie', 0);
+  await choose('Po 7 dniach', 7);
+  await choose('Razem ze zleceniem', null);
+  expect(bridge.calls.some((c) => c.method === 'clear_backups')).toBe(false);
+});
+
+test('Naprawa: removing backups now asks first and says what stayed', async () => {
+  const { ctl, bridge } = await renderWith(Settings, 'empty');
+  await open('Naprawa');
+  await screen.findByText('Zajęte: 3,2 GB · 41 kopii');
+  const now = () => screen.getByRole('button', { name: 'Usuń teraz' }) as HTMLButtonElement;
+  await fireEvent.click(now());
+  const dialog = screen.getByRole('dialog', { name: 'Usunąć 38 kopii?' });
+  expect(dialog.textContent).toContain('3 GB');
+  expect(dialog.textContent).toMatch(/„Cofnij” zwykle nie przywróci/);
+  await fireEvent.click(within(dialog).getByRole('button', { name: 'Anuluj' }));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(bridge.calls.some((c) => c.method === 'clear_backups')).toBe(false);
+  await fireEvent.click(now());
+  await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Usuń kopie' }));
+  expect(await screen.findByText('Usunięto kopie aplikacji: 38 (3 GB).')).toBeTruthy();
+  expect(bridge.calls.filter((c) => c.method === 'clear_backups')).toHaveLength(1);
+  expect(screen.getByText(/Zostało kopii: 3\./)).toBeTruthy();
+  await vi.waitFor(() => expect(now().disabled).toBe(true));  // zostały tylko kopie niedokończonych napraw
+  expect(screen.getByText(/· 3 kopie/)).toBeTruthy();
+  vi.spyOn(ctl, 'clearBackups');
+  await fireEvent.click(now());
+  expect(ctl.clearBackups).not.toHaveBeenCalled();
+});
+
+test('Serwis: the one-page report is on by default and can be switched off', async () => {
+  const { bridge } = await renderWith(Settings, 'empty');
+  await open('Serwis i protokoły');
+  const toggle = screen.getByRole('switch', { name: 'Raport na jednej stronie' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByText('Skrócona wersja bez zrzutów ekranu. Wyłącz, aby tworzyć pełny raport.')).toBeTruthy();
+  await fireEvent.click(toggle);
+  await vi.waitFor(() => expect(bridge.calls.at(-1)).toEqual({ method: 'save_settings', args: [{ report_compact: false }] }));
 });

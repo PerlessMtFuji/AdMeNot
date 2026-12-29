@@ -4,12 +4,12 @@
   import { t, tp } from '../lib/i18n/index.svelte';
   import { groupOpen, initial, LEVEL_TONE, moveFocus } from '../lib/logic';
   import type { AppView, Category, Level, Verdict } from '../lib/types';
-  import Icon from '../ui/Icon.svelte';
   import AppIcon from './AppIcon.svelte';
   import HomeBadge from './HomeBadge.svelte';
   import EmptyVerdicts from './EmptyVerdicts.svelte';
   import FiltersMenu from './FiltersMenu.svelte';
   import ReasonTiles from './ReasonTiles.svelte';
+  import SearchField from './SearchField.svelte';
   import VerdictSection from './VerdictSection.svelte';
 
   type Facets = { categories: { value: Category; count: number }[]; sources: { value: string; count: number }[]; nonPlay: number };
@@ -61,11 +61,7 @@
 </script>
 
 <div class="flex items-center gap-3">
-  <label class="field flex flex-1 items-center gap-2.5 rounded-xl px-3.5 py-2 text-soft">
-    <Icon name="search" />
-    <input type="search" class="flex-1 bg-transparent text-ink outline-none" bind:value={s.query}
-      placeholder={t('expert.search_in', { count: total })} aria-label={t('expert.search')} />
-  </label>
+  <SearchField bind:value={s.query} label={t('expert.search')} placeholder={t('expert.search_in', { count: total })} />
   <FiltersMenu {facets} />
 </div>
 

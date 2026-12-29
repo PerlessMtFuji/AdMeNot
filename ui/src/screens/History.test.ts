@@ -36,6 +36,24 @@ test('history: order card says what happened and restores a whole app', async ()
   expect(s.screen).toBe('main');
 });
 
+test('history: a removed backup is named, restore stays, a restored app does not mention it', async () => {
+  const { s } = await openHistory();
+  const order = s.history!.orders[0];
+  const card = screen.getByRole('article', { name: order.number });
+  expect(card.textContent).toContain('usunięta · kopia na komputerze');
+  const copy = order.actions.find((a) => a.kind === 'backup')!;
+  s.history = { ...s.history!, orders: [{ ...order,
+    actions: order.actions.map((a) => (a.id === copy.id ? { ...a, backup_gone: true } : a)) }] };
+  await tick();
+  expect(card.textContent).toContain('usunięta · kopia usunięta');
+  expect(within(card).getAllByRole('button', { name: /^Przywróć / }).length).toBeGreaterThan(0);
+  s.history = { ...s.history!, orders: [{ ...order,
+    actions: order.actions.map((a) => ({ ...a, status: 'undone', backup_gone: false })) }] };
+  await tick();
+  expect(card.textContent).toContain('przywrócona');
+  expect(card.textContent).not.toContain('kopia');
+});
+
 test('history: steps of an app can be restored one by one', async () => {
   const { s, bridge } = await openHistory();
   const order = s.history!.orders[0];

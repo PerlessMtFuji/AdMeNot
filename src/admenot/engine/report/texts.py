@@ -89,17 +89,48 @@ TEXTS: dict[str, dict[str, Any]] = {
                            "Jeśli ich nie używasz, odinstaluj je.",
             "review_left_many": "Aplikacje oznaczone wyżej (razem: {count}): jeśli ich nie "
                                 "używasz, odinstaluj je.",
-            "incomplete_scan": "Skan nie objął wszystkiego (patrz „Zakres skanu”). Jeśli reklamy "
-                               "albo inne objawy wrócą, przynieś telefon ponownie — najlepiej "
-                               "zaraz po ich wystąpieniu.",
-            "removed": "Kopie usuniętych aplikacji są przechowywane w serwisie. "
-                       "W razie potrzeby można je przywrócić.",
             "disabled": "Wyłączone aplikacje zostały na telefonie, ale nie działają. "
                         "Nie włączaj ich ponownie.",
             "old_patch": "Ostatnie poprawki zabezpieczeń pochodzą z {date}. "
                          "Sprawdź aktualizacje systemu w Ustawieniach.",
             "general": "Instaluj aplikacje tylko ze Sklepu Play. Nie pozwalaj nieznanym "
                        "aplikacjom wyświetlać się nad innymi aplikacjami ani wysyłać powiadomień.",
+        },
+        "compact": {
+            "result_title": "Wynik",
+            "col_reason": "Powód",
+            "done": {"remove": "usunięto {count}", "disable": "wyłączono {count}", "silence": "wyciszono {count}"},
+            "result": {"failed": "nie powiodło się {count}", "interrupted": "przerwano {count}",
+                       "still_active": "nadal działa {count}", "undone": "cofnięto {count}",
+                       "partially_undone": "częściowo cofnięto {count}", "none": "bez zmian {count}"},
+            "nothing_changed": "żadnej aplikacji nie zmieniono",
+            "outcomes": {"failed": "{level}: nie powiodło się", "interrupted": "{level}: przerwano",
+                         "still_active": "{level}: nadal działa", "undone": "{level}: cofnięto",
+                         "partially_undone": "{level}: cofnięto częściowo"},
+            "untouched": "{verdict}: bez zmian",
+            "unchanged": "Do sprawdzenia, bez zmian ({count}):",
+            "more": "i jeszcze {count}",
+            "more_apps": {"one": "i jeszcze {count} aplikacja — pełną listę ma serwis",
+                          "few": "i jeszcze {count} aplikacje — pełną listę ma serwis",
+                          "many": "i jeszcze {count} aplikacji — pełną listę ma serwis"},
+            "no_scan": "Brak zapisu skanu dla tego zlecenia — kolumna „Powód” jest pusta.",
+            "scope_title": "Zakres skanu niepełny",
+            "scope": {
+                "other_profiles": "nie sprawdzono aplikacji innych profili użytkownika ({ids})",
+                "profiles_unknown": "nie udało się odczytać listy profili użytkownika",
+                "low_data": "mało danych o zachowaniu aplikacji",
+                "low_data_unknown": "mało danych o zachowaniu aplikacji",
+                "incomplete_apps": "aplikacje bez uwag z oceną niepełną: {count}",
+                "incomplete_rows": "wymienione aplikacje z oceną niepełną: {count}",
+            },
+            "phone": {
+                "empty": "nie znaleziono witryn z włączonymi powiadomieniami",
+                "unrecognized": "nie udało się odczytać ustawień powiadomień",
+                "done": "wyłączono powiadomienia witryn: {count}", "failed": "nie powiodło się: {count}",
+                "interrupted": "przerwano: {count}", "still_active": "nadal działa: {count}",
+                "undone": "cofnięto: {count}", "partially_undone": "częściowo cofnięto: {count}",
+                "none": "bez zmian: {count}", "unread": "niesprawdzone przeglądarki: {count}",
+            },
         },
         "nip": "NIP",
         "signature_service": "Podpis serwisanta",
@@ -187,17 +218,48 @@ TEXTS: dict[str, dict[str, Any]] = {
                            "If you do not use them, uninstall them.",
             "review_left_many": "Apps marked above ({count} in total): if you do not use them, "
                                 "uninstall them.",
-            "incomplete_scan": "The scan did not cover everything (see “Scope of the scan”). "
-                               "If ads or other symptoms come back, bring the phone back — "
-                               "ideally right after they appear.",
-            "removed": "Copies of the removed apps are kept by the service "
-                       "and can be restored if needed.",
             "disabled": "Disabled apps are still on the phone but do not run. "
                         "Do not enable them again.",
             "old_patch": "The latest security patch is from {date}. "
                          "Check for system updates in Settings.",
             "general": "Install apps only from the Play Store. Do not let unknown apps "
                        "display over other apps or send notifications.",
+        },
+        "compact": {
+            "result_title": "Result",
+            "col_reason": "Reason",
+            "done": {"remove": "removed {count}", "disable": "disabled {count}", "silence": "silenced {count}"},
+            "result": {"failed": "failed {count}", "interrupted": "interrupted {count}",
+                       "still_active": "still active {count}", "undone": "undone {count}",
+                       "partially_undone": "partially undone {count}", "none": "not changed {count}"},
+            "nothing_changed": "no app was changed",
+            "outcomes": {"failed": "{level}: failed", "interrupted": "{level}: interrupted",
+                         "still_active": "{level}: still active", "undone": "{level}: undone",
+                         "partially_undone": "{level}: partially undone"},
+            "untouched": "{verdict}: no change",
+            "unchanged": "For review, no change ({count}):",
+            "more": "and {count} more",
+            "more_apps": {"one": "and {count} more app — the service has the full list",
+                          "few": "and {count} more apps — the service has the full list",
+                          "many": "and {count} more apps — the service has the full list"},
+            "no_scan": "No scan record for this order — the “Reason” column is empty.",
+            "scope_title": "Scan scope incomplete",
+            "scope": {
+                "other_profiles": "apps of other user profiles ({ids}) were not checked",
+                "profiles_unknown": "the list of user profiles could not be read",
+                "low_data": "little app behavior data",
+                "low_data_unknown": "little app behavior data",
+                "incomplete_apps": "apps with no issues but an incomplete assessment: {count}",
+                "incomplete_rows": "listed apps with an incomplete assessment: {count}",
+            },
+            "phone": {
+                "empty": "no sites with notifications turned on",
+                "unrecognized": "the notification settings could not be read",
+                "done": "site notifications turned off: {count}", "failed": "failed: {count}",
+                "interrupted": "interrupted: {count}", "still_active": "still active: {count}",
+                "undone": "undone: {count}", "partially_undone": "partially undone: {count}",
+                "none": "no change: {count}", "unread": "browsers not checked: {count}",
+            },
         },
         "nip": "VAT ID",
         "signature_service": "Technician signature",
@@ -253,6 +315,7 @@ TRANSFER_TEXTS: dict[str, dict[str, Any]] = {
         },
         "names_more": "i {n} innych",
         "problems_more": "…i {n} innych z problemem",
+        "compact_more": "i jeszcze {n} — pełną listę ma serwis",
         "not_restored_apps": "Aplikacje nie zostały wgrane na nowy telefon.",
         "malicious_apps": "Pominięto {n} aplikacji ocenionych jako szkodliwe.",
         "reasons": {
@@ -341,6 +404,7 @@ TRANSFER_TEXTS: dict[str, dict[str, Any]] = {
         },
         "names_more": "and {n} more",
         "problems_more": "…and {n} more with a problem",
+        "compact_more": "and {n} more — the service has the full list",
         "not_restored_apps": "The apps were not restored to the new phone.",
         "malicious_apps": "{n} apps assessed as harmful were skipped.",
         "reasons": {

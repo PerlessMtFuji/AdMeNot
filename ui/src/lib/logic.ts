@@ -1,4 +1,5 @@
 import { CATEGORY_ORDER } from './categories';
+import { compileSearch } from './search';
 import type { CheckBrowser, CheckSite, AppView, BackupResultView, Category, CopyView, DeviceCheck, DeviceEntry, EtaView, Finding, HistoryAction, HistoryOrder, Level, Mode, OrderResult, PlanApp, PlanLevel, PlanView, ScanView, Settings, StepEvent, TransferCategory, TransferOrderView, TransferProgress, TransferSelection, InventoryView, ExportFileView, ExportKind, StoredSelection, RestorePlanView, RestoreResultView, AppsResultView, AppsPlanView, AppsPlanItem, TelKind, TelPlanView, TelResultView, UndoSite, UploadChoiceView, UploadGroup, UpdateView, UserWait, Verdict } from './types';
 
 export type Phase = 'connect' | 'scanning' | 'results' | 'executing' | 'done'
@@ -41,12 +42,12 @@ const isNonPlay = (a: AppView) => !a.is_system && !a.from_play;
 export function visibleApps(apps: AppView[],
   opts: { showAll: boolean; verdict: Verdict | 'all'; query: string; categories?: Category[];
     source?: string | null }): AppView[] {
-  const q = opts.query.trim().toLowerCase();
+  const matches = compileSearch(opts.query);
   const cats = opts.categories ?? [];
   return apps.filter((a) =>
     (opts.showAll || a.verdict !== 'safe')
     && (opts.verdict === 'all' || a.verdict === opts.verdict)
-    && (!q || a.name.toLowerCase().includes(q) || a.package.toLowerCase().includes(q))
+    && matches(a)
     && (!cats.length || a.symptoms.some((sy) => cats.includes(sy.category)))
     && (!opts.source || (opts.source === SOURCE_NON_PLAY ? isNonPlay(a) : a.source.label === opts.source)));
 }
@@ -297,6 +298,8 @@ export interface HistoryAppRow {
   state: AppHistoryState;
   actions: HistoryAction[];
   backup: boolean;
+  /** Kopii, z której „Przywróć” by skorzystało, nie ma już na dysku. */
+  backupGone: boolean;
   canRestore: boolean;
 }
 
@@ -305,7 +308,7 @@ export function groupHistory(actions: HistoryAction[]): HistoryAppRow[] {
   for (const a of actions) {
     let row = rows.find((r) => r.package === a.package);
     if (!row) {
-      row = { package: a.package, level: a.level as PlanLevel, state: 'done', actions: [], backup: false, canRestore: false };
+      row = { package: a.package, level: a.level as PlanLevel, state: 'done', actions: [], backup: false, backupGone: false, canRestore: false };
       rows.push(row);
     }
     // Poprawki ustawień przeglądarki i jej wyciszenie w jednym zleceniu to jeden wiersz: liczy się poziom aplikacji.
@@ -322,6 +325,7 @@ export function groupHistory(actions: HistoryAction[]): HistoryAppRow[] {
     r.state = restored ? 'restored'
       : statuses.includes('pending') ? 'pending' : statuses.includes('failed') ? 'failed' : 'done';
     r.backup = r.actions.some((a) => a.kind === 'backup' && a.status === 'done');
+    r.backupGone = r.actions.some((a) => a.backup_gone === true);
     // Kanał nie do przywrócenia (`manual_undo`) nie daje nic do cofnięcia; zwykły kanał „done” tak.
     r.canRestore = r.actions.some((a) => a.status === 'done' && !a.manual_undo);
   }

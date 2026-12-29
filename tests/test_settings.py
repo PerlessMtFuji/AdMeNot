@@ -312,6 +312,7 @@ def test_new_keys_defaults(tmp_path):
     assert s.explorer_dest_mode == "last"
     assert s.explorer_dest_fixed is None
     assert s.report_open is True
+    assert s.report_compact is True
     assert s.transfers_dir is None
     assert s.transfer_roots == []
 
@@ -323,6 +324,7 @@ def test_new_keys_defaults(tmp_path):
     ("explorer_dest_mode", "ask", True), ("explorer_dest_mode", "other", False),
     ("explorer_dest_fixed", "relative/x", False),
     ("report_open", "yes", False), ("report_open", False, True),
+    ("report_compact", None, False), ("report_compact", False, True),
     ("verify_copies", 1, False), ("explorer_hidden", True, True), ("transfer_apps_default", None, False),
 ])
 def test_new_keys_validation(key, value, ok):
@@ -356,3 +358,12 @@ def test_service_footer_too_long():
     save_service(ServiceInfo(footer="x" * 500))
     with pytest.raises(ValueError):
         save_service(ServiceInfo(footer="x" * 501))
+
+
+def test_backup_keep_days_defaults_to_the_order_and_takes_known_periods():
+    assert S.load_settings().backup_keep_days is None
+    for days in (0, 7, 30, None):
+        assert S.save_settings({"backup_keep_days": days}).backup_keep_days == days
+    for value in (1, True, False, "7"):
+        with pytest.raises(ValueError):
+            S.save_settings({"backup_keep_days": value})

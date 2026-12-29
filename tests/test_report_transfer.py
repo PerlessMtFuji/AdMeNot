@@ -1,8 +1,11 @@
+import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import pytest
 
 from admenot.engine.journal.db import Journal
+from admenot.engine.report.pdf import find_edge, html_to_pdf
 from admenot.engine.report.texts import TRANSFER_TEXTS
 from admenot.engine.report.transfer_model import APPS_NAMED, build_transfer_protocol
 from admenot.engine.report.transfer_render import render_transfer_html
@@ -381,3 +384,96 @@ def test_old_result_without_failures_renders_as_before(journal):
 
 def t_title(p):
     return TRANSFER_TEXTS[p.lang]["fail_title"]
+
+
+# --- wersja na jednej stronie (spec 2026-12-29 §1.4) -------------------------------------------
+
+FOOTER = "Warunki gwarancji i reklamacji serwisu. " * 13
+MORE = "i jeszcze 7 — pełną listę ma serwis"
+
+
+def _compact(p, service=None, **kw):
+    return render_transfer_html(p, service or ServiceInfo(name="Serwis GSM"), NOW, compact=True, **kw)
+
+
+def _protocol(journal, lang="pl", files=0, apps=0, **kw):
+    failures = [_fail("file", f"plik{i:03}.jpg", "other", "DCIM/Camera") for i in range(files)]
+    rows = [_row("Allegro"), *(_row(f"Gra {i:02}", "failed", "too_old") for i in range(apps))]
+    return build_transfer_protocol(journal, _order(journal, _result(rows, failures=failures), **kw).id, lang, NOW)
+
+
+def test_full_report_is_the_default_and_keeps_every_failure(journal):
+    p = _protocol(journal, files=40, apps=12)
+    html = _html(p)
+    assert html == render_transfer_html(p, ServiceInfo(name="Serwis GSM"), NOW, compact=False)
+    assert all(f"DCIM/Camera/plik{i:03}.jpg" in html for i in range(40)) and MORE not in html
+
+
+def test_compact_lists_five_failures_and_counts_the_rest(journal):
+    html = _compact(_protocol(journal, files=12))
+    assert html.count(".jpg") == 5 and html.count(MORE) == 1
+    assert "plik000.jpg · DCIM/Camera" in html and "DCIM/Camera/" not in html
+    html = _compact(_protocol(journal, apps=12))
+    assert html.count("za stara dla tego Androida") == 5 and html.count(MORE) == 1
+    assert "innych z problemem" not in html
+
+
+def test_compact_file_without_a_folder_and_phone_data(journal):
+    failures = [_fail("file", "IMG_1.jpg", "denied"), _fail("tel", "sms", "other", count=3, group="sms")]
+    p = build_transfer_protocol(journal, _order(journal, _result(failures=failures)).id, "pl", NOW)
+    html = _compact(p)
+    assert "<b>IMG_1.jpg</b>" in html and "<b>SMS</b>" in html and "i jeszcze" not in html
+
+
+def test_compact_shortens_boxes_before_names_and_lists(journal):
+    calm = _compact(_protocol(journal))
+    assert 'class="box"' in calm and "Allegro" in calm
+    full = _compact(_worst(journal, "pl"), ServiceInfo("Serwis " * 12, "ul. Próbna 1 " * 8, footer=FOOTER[:500]))
+    assert 'class="box"' not in full
+    for text in TRANSFER_TEXTS["pl"]["cannot"]:  # treść ramek zostaje, zmienia się tylko układ
+        assert text in full
+    assert "Aplikację banku" in full and FOOTER[:500].strip() in full
+
+
+def _worst(journal, lang):
+    wide = "W" * 80
+    counts = {**SOURCE["counts"], "files_others": 90, "apps_malicious": 3}
+    source = {**SOURCE, "manufacturer": "", "market_name": wide, "counts": counts}
+    failures = [_fail("file", f"{'W' * 110}{i}.jpg", "verify", "DCIM/Camera/" + "W" * 60) for i in range(400)]
+    rows = [_row(f"{i:02} {wide}", "failed", "user_restricted") for i in range(60)]
+    rows += [_row(f"{wide} {i}") for i in range(20)]
+    groups = {**_files()["groups"], "others": {"done": 10, "exists": 0, "skipped": 0, "failed": 80}}
+    order = journal.create_transfer_order(
+        "SRCSER", None, wide, None, copy_id=f"{COPY}-{lang}", source=source, received_at=NOW,
+        copy_expires=NOW + timedelta(days=7))
+    journal.set_transfer_target(order.id, "T1", {**TARGET, "market_name": wide, "manufacturer": ""})
+    journal.save_transfer_result(order.id, _result(rows, files=_files(groups=groups), failures=failures))
+    journal.set_order_status(order.id, "done")
+    return build_transfer_protocol(journal, order.id, lang, NOW)
+
+
+@pytest.mark.skipif(find_edge() is None, reason="Microsoft Edge nie jest zainstalowany")
+def test_compact_is_one_page_without_the_clip(journal, tmp_path):
+    logo = tmp_path / "logo.svg"
+    logo.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300"><rect width="900" height="300"/></svg>',
+                    "utf-8")
+    broken = ServiceInfo("Serwis telefonów " * 4, "ul. Bardzo Długa 123, 00-000 Miejscowość", "600 000 000", logo,
+                         "biuro@serwis.example.com", "1234563218", "serwis.example.com", "Jan Kowalski",
+                         "\n".join(["Warunki gwarancji i reklamacji, WWWWWW"] * 13)[:500])
+    calm = ServiceInfo("Serwis GSM", "ul. Próbna 1", "600 000 000", technician="Jan Kowalski", footer="Gwarancja 30 dni")
+    pages = {}
+    for lang in ("pl", "en"):
+        worst = _worst(journal, lang)
+        assert len(worst.tiles) == 7
+        pages[f"{lang}-najgorszy"] = _compact(worst, broken, clip=False)
+        pages[f"{lang}-zwykly"] = _compact(_protocol(journal, lang), calm, clip=False)
+        assert 'class="box"' in pages[f"{lang}-zwykly"]
+
+    def printed(name):
+        html = tmp_path / f"{name}.html"
+        html.write_text(pages[name], "utf-8")
+        html_to_pdf(html, html.with_suffix(".pdf"))
+        return name, len(re.findall(rb"/Type\s*/Page\b", html.with_suffix(".pdf").read_bytes()))
+
+    with ThreadPoolExecutor(4) as pool:
+        assert dict(pool.map(printed, pages)) == dict.fromkeys(pages, 1)

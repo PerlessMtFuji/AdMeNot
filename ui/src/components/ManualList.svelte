@@ -5,10 +5,10 @@
   import { i18n, t } from '../lib/i18n/index.svelte';
   import { facetCounts, manualRows } from '../lib/logic';
   import Button from '../ui/Button.svelte';
-  import Icon from '../ui/Icon.svelte';
   import ApkProgress from './ApkProgress.svelte';
   import FiltersMenu from './FiltersMenu.svelte';
   import ManualRow from './ManualRow.svelte';
+  import SearchField from './SearchField.svelte';
 
   // Tryb ręczny (spec §3.2): bez grup werdyktu i zaznaczania zbiorczego.
   const ctl = getContext<Controller>('ctl');
@@ -24,12 +24,7 @@
 
 <div class="flex flex-col gap-3">
   <div class="flex items-center gap-3">
-    <label class="field flex flex-1 items-center gap-2.5 rounded-xl px-3.5 py-2 text-soft">
-      <Icon name="search" />
-      <!-- svelte-ignore a11y_autofocus -->
-      <input type="search" autofocus class="flex-1 bg-transparent text-ink outline-none" bind:value={s.query}
-        placeholder={t('manual.search')} aria-label={t('manual.search')} />
-    </label>
+    <SearchField bind:value={s.query} label={t('manual.search')} placeholder={t('manual.search')} autofocus />
     <FiltersMenu {facets} />
     <label class="flex items-center gap-2 text-sm whitespace-nowrap text-mut">
       <input type="checkbox" class="h-4 w-4 accent-[var(--color-accent)]" bind:checked={s.showSystem} />{t('manual.show_system')}

@@ -4,11 +4,13 @@
   import SettingGroup from '../../components/settings/SettingGroup.svelte';
   import SettingRow from '../../components/settings/SettingRow.svelte';
   import type { Controller } from '../../lib/controller';
-  import { i18n, t } from '../../lib/i18n/index.svelte';
+  import { formatBytes } from '../../lib/explorer/logic';
+  import { i18n, t, tp } from '../../lib/i18n/index.svelte';
   import { formatGb, LEVEL_TONE } from '../../lib/logic';
-  import type { ApkModeDefault, CacheCleared, CacheUsage, Level } from '../../lib/types';
+  import type { ApkModeDefault, BackupsCleared, BackupUsage, CacheCleared, CacheUsage, Level } from '../../lib/types';
   import Banner from '../../ui/Banner.svelte';
   import Button from '../../ui/Button.svelte';
+  import Dialog from '../../ui/Dialog.svelte';
   import Progress from '../../ui/Progress.svelte';
   import Segmented from '../../ui/Segmented.svelte';
   import Toggle from '../../ui/Toggle.svelte';
@@ -39,6 +41,27 @@
   const usage = $derived(cache && cache.limit_bytes > 0 ? cache.size_bytes / cache.limit_bytes : 0);
 
   onMount(async () => { cache = await ctl.loadApkCache(); });
+
+  let backups = $state<BackupUsage | null>(null);
+  let removed = $state<BackupsCleared | null>(null);
+  let confirming = $state(false);
+  const size = (b: number) => formatBytes(b, i18n.lang);
+  const KEEP = [null, 7, 30, 0];
+  const keepLabel = (days: number | null) => (days === null ? t('settings.backup_keep_order')
+    : days === 0 ? t('settings.backup_keep_now') : t('settings.backup_keep_days', { days }));
+
+  onMount(async () => { backups = await ctl.loadBackupUsage(); });
+
+  async function saveKeep(select: HTMLSelectElement): Promise<void> {
+    const r = await ctl.saveSettings({ backup_keep_days: select.value ? Number(select.value) : null });
+    if (!r) select.value = String(s.settings.backup_keep_days ?? '');
+  }
+
+  async function clearBackups(): Promise<void> {
+    confirming = false;
+    const r = await ctl.clearBackups();
+    if (r) { removed = r; backups = await ctl.loadBackupUsage(); }
+  }
 
   async function saveLimit(select: HTMLSelectElement): Promise<void> {
     limitBad = false;
@@ -105,4 +128,31 @@
     <PathPicker value={s.settings.backups_dir} placeholder={t('settings.backups_default')} pick={pickBackups}
       onchange={saveBackups} clearable />
   </SettingRow>
+  <SettingRow id="backup_usage" label={backups ? tp('settings.backup_usage', backups.count, { size: size(backups.size_bytes) }) : t('settings.backup_usage_unknown')}
+    keywords={`apk ${t('settings.backup_usage_unknown')} ${t('settings.backup_clear_now')}`}>
+    <Button size="sm" onclick={() => (confirming = true)} disabled={!backups?.removable}>{t('settings.backup_clear_now')}</Button>
+  </SettingRow>
+  <SettingRow id="backup_keep" label={t('settings.backup_keep')} hint={t('settings.backup_keep_hint')} keywords="apk">
+    <select aria-label={t('settings.backup_keep')} class="field rounded-[10px] px-2.5 py-1.5 text-sm" value={String(s.settings.backup_keep_days ?? '')}
+      onchange={(e) => saveKeep(e.currentTarget)}>
+      {#each KEEP as days (days)}<option value={String(days ?? '')}>{keepLabel(days)}</option>{/each}
+    </select>
+  </SettingRow>
+  {#if removed && (removed.deleted || removed.kept)}
+    <div class="flex flex-col gap-2 border-t border-line px-4 py-2.5">
+      {#if removed.deleted}
+        <Banner tone="ok" icon="check">{t('exec.removed_backups', { count: removed.deleted, size: size(removed.freed_bytes) })}</Banner>
+      {/if}
+      {#if removed.kept}<Banner tone="info" icon="info">{t('settings.backup_kept', { count: removed.kept })}</Banner>{/if}
+    </div>
+  {/if}
 </SettingGroup>
+{#if confirming && backups}
+  <Dialog title={tp('settings.backup_confirm_title', backups.removable)} oncancel={() => (confirming = false)}>
+    {t('settings.backup_confirm_text', { size: size(backups.removable_bytes) })}
+    {#snippet actions()}
+      <Button onclick={() => (confirming = false)}>{t('common.cancel')}</Button>
+      <Button variant="danger" onclick={clearBackups}>{t('settings.backup_confirm')}</Button>
+    {/snippet}
+  </Dialog>
+{/if}

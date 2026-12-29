@@ -2,9 +2,11 @@ import pytest
 from fakephone import GEARHEAD, LISTENERS, POST, FakeApp, FakePhone
 from test_actions_admin import FakeClock
 
+from admenot.engine import backups
 from admenot.engine.actions import commands as C
 from admenot.engine.actions import steps as S
 from admenot.engine.actions.context import read_phone_context
+from admenot.engine.actions.errors import ActionError
 from admenot.engine.actions.executor import (
     ExecOptions,
     resume,
@@ -562,3 +564,21 @@ def test_undo_site_open_failure_is_not_an_undo_error(journal):
     _site_row(journal, order, SITE_A)
     assert undo(phone, journal, order.id, options=_site_options()) == []
     assert _status(journal, order) == [("undone", None)]
+
+
+def test_undo_cut_off_by_a_disconnect_holds_the_backups(journal, tmp_path, monkeypatch):
+    # Przerwane cofanie wróci po kopie: sprzątanie nie może ich usunąć, nawet gdy nic jeszcze nie cofnięto.
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    phone = _phone()
+    order = _order(phone, journal, tmp_path, {"com.ad": "remove", "com.spam": "remove"})
+    run_order(phone, journal, order.id)
+    assert backups.usage(journal).removable == 2
+    phone.disconnected = True
+    with pytest.raises(ActionError):
+        undo(phone, journal, order.id)
+    assert journal.order(order.id).status == "partially_undone"
+    assert backups.clear(journal).deleted == 0
+    phone.disconnected = False
+    assert undo(phone, journal, order.id) == []
+    assert phone.apps["com.ad"].installed and phone.apps["com.spam"].installed
+    assert journal.order(order.id).status == "undone"

@@ -134,12 +134,12 @@ def test_limited_scope_and_incomplete_rows():
                    ["usagestats", "apk"]),
             AppRow("com.torch", None, "safe", [], "silence", "done", True, [])]
     html = render_html(make_protocol(rows=rows, scope=ScanScope([10], True, True, 3.0, 2),
-                                     recommendations=[Recommendation("incomplete_scan")]),
+                                     recommendations=[Recommendation("general")]),
                        ServiceInfo(), GENERATED)
     for text in ("Zakres skanu", "inne profile użytkownika (10)", "statystyki z 3 h",
                  "Aplikacje bez uwag z oceną niepełną", ": 2.",
                  "ocena niepełna — brak danych: statystyki użycia, analiza pliku APK",
-                 "Brak istotnych sygnałów (ocena niepełna)", "Skan nie objął wszystkiego"):
+                 "Brak istotnych sygnałów (ocena niepełna)"):
         assert text in html, text
     assert "✓ Aplikacje bez uwag: 37" in html  # są aplikacje z uwagami: licznik zostaje
 
@@ -153,7 +153,7 @@ def test_limited_scope_and_incomplete_rows():
 def test_full_scope_with_incomplete_table_row_still_shows_scope_and_warns():
     rows = [AppRow("com.game", None, "review", ["Reklamy"], None, "none", True, ["apk"])]
     html = render_html(make_protocol(rows=rows,
-                                     recommendations=[Recommendation("incomplete_scan")]),
+                                     recommendations=[Recommendation("general")]),
                        ServiceInfo(), GENERATED)
     assert "Zakres skanu" in html
     assert "Aplikacje w tabeli z oceną niepełną" in html
@@ -284,8 +284,7 @@ def _shape(value):
 
 def test_both_languages_have_the_same_keys():
     assert _shape(TEXTS["pl"]) == _shape(TEXTS["en"])
-    keys = {"unfinished", "review_left", "review_left_many", "incomplete_scan", "removed",
-            "disabled", "old_patch", "general"}
+    keys = {"unfinished", "review_left", "review_left_many", "disabled", "old_patch", "general"}
     assert set(TEXTS["pl"]["recommendations"]) == keys
 
 

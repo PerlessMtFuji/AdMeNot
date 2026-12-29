@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from datetime import date, datetime
 from pathlib import Path
@@ -19,6 +19,7 @@ from admenot.engine.actions.steps import Step, site_url
 from admenot.engine.apk.analyze import clean_label, scope_notes
 from admenot.engine.apk.cache import CacheUsage, Estimate, free_bytes
 from admenot.engine.apk.timing import Eta
+from admenot.engine.backups import BackupState, backup_state, backup_states
 from admenot.engine.browsers.known import known_browsers
 from admenot.engine.device.info import DeviceInfo
 from admenot.engine.device_checks import DeviceCheck, fix_steps
@@ -348,18 +349,22 @@ def result_view(result: OrderResult, names: dict[str, str], lang: str,
     }
 
 
-def action_view(a: Action, lang: str, names: dict[str, str] | None = None) -> dict[str, Any]:
+def action_view(a: Action, lang: str, names: dict[str, str] | None = None,
+                state: Callable[[Path], BackupState] = backup_state) -> dict[str, Any]:
     # Ścieżka ręczna tylko dla kanału, którego przeglądarka już nie ma (cofanie nie ma co włączać).
     gone = a.step["kind"] == "channel" and a.error == "channel_gone"
     manual = fix_step_texts(a.step, lang, names)["manual_undo"] if gone else None
     # Adres witryny po udanym cofnięciu: strona musi zapisać się od nowa (otwiera ją `Api.open_site`).
     restored = a.step["kind"] == "channel" and a.status == "undone" and a.error is None
     url = site_url(Step.from_dict(a.step)) if restored else None
+    # Kopia niewidoczna na odłączonym dysku to nie kopia usunięta.
+    backup_gone = (a.step["kind"] == "backup" and a.status == "done"
+                   and state(Path(a.step["params"]["dir"])) == "gone")
     return {
         "id": a.id, "package": a.package, "level": a.level,
         "level_label": level_label(a.level, lang), "kind": a.step["kind"],
         "step_label": step_label(a.step, lang, names), "status": a.status,
-        "manual_undo": manual, "site_url": url,
+        "manual_undo": manual, "site_url": url, "backup_gone": backup_gone,
         "status_label": TEXTS[lang]["action_status"].get(a.status, a.status),
         "error": error_text(a.error, lang) if a.error else None,
     }
@@ -407,6 +412,9 @@ def _browser_fallback(package: str, browsers: dict[str, str | None]) -> str | No
     return None if name == package else name
 
 
+BACKUP_WAIT_S = 1.5  # folder kopii na wyłączonym dysku sieciowym odpowiada po kilkudziesięciu sekundach
+
+
 def history_view(journal: Journal, serial: str | None, serials: list[str],
                  lang: str) -> dict[str, Any]:
     devices = []
@@ -416,6 +424,7 @@ def history_view(journal: Journal, serial: str | None, serials: list[str],
     if serial is None:
         return {"serial": None, "serials": serials, "devices": devices, "orders": []}
     interrupted = {o.id for o in journal.interrupted_orders(serial)}
+    state = backup_states(wait=BACKUP_WAIT_S)
     orders = []
     for o in journal.orders_for(serial):
         actions = journal.actions(o.id)
@@ -430,7 +439,7 @@ def history_view(journal: Journal, serial: str | None, serials: list[str],
             "client": o.client_name, "model": o.device_model,
             "interrupted": o.id in interrupted,
             "screenshots": journal.screenshot_count(o.id),
-            "actions": [action_view(a, lang, names) for a in actions],
+            "actions": [action_view(a, lang, names, state) for a in actions],
             "apps": apps,
             "manual": (snap or {}).get("apk_mode") in ("manual", "partial"),
         })

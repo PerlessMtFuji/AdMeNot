@@ -13,7 +13,8 @@
   } = $props();
   const ctl = getContext<Controller>('ctl');
   let sample = $state<TelemetrySample | null>(null);
-  const WHAT = ['common', 'start', 'scan', 'repair', 'undo', 'packages', 'never'];
+  const WHAT = ['common', 'start', 'scan', 'repair', 'undo', 'transfer_backup', 'transfer_restore', 'transfer_apps',
+    'transfer_report', 'explorer', 'packages', 'never'];
   onMount(async () => { sample = await ctl.telemetrySample(); });
 
   // `checked` jest jednokierunkowe: gdy zapis się nie uda, właściwość się nie zmienia i pole

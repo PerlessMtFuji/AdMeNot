@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ t.title }} {{ number }}</title>
+<style>
+{% include "protocol_compact.css" %}
+</style>
+</head>
+<body>
+<div class="sheet"{% if clip %} style="height: {{ sheet_mm }}mm; overflow: hidden"{% endif %}>
+<header class="head">
+  {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% endif %}
+  <div class="service">
+    {% if service.name %}<b>{{ service.name }}</b>{% endif %}
+    {% if contact %}<span>{{ contact }}</span>{% endif %}
+  </div>
+  <div class="title"><span class="lbl">{{ t.title }}</span><b>{{ number }}</b></div>
+</header>
+<section class="who">
+  <div class="phone"><b>{{ phone_name }}</b><span>{{ phone_meta }}</span></div>
+  <div class="client"><div>{{ t.client }}: <b>{{ client }}</b></div><span>{{ date }}</span></div>
+</section>
+<p class="result">{{ c.result_title }}: {{ result }}</p>
+{% for x in notes %}
+<p class="note">{{ x }}</p>
+{% endfor %}
+{% if rows or hidden %}
+<section class="rows stage{{ stage }}">
+  {% if stage == 1 %}
+  <div class="r cols"><span>{{ t.col_app }}</span><span>{{ c.col_reason }}</span><span>{{ t.col_action }}</span></div>
+  {% endif %}
+  {% for r in rows %}
+  <div class="r"><span class="app"><b>{{ r.name }}</b>{% if stage == 1 and r.package %} <i>{{ r.package }}</i>{% endif %}</span>{% if stage == 1 %}<span class="why">{{ r.reason }}</span>{% endif %}<span class="act {{ r.outcome }}">{{ r.action }}</span></div>
+  {% endfor %}
+</section>
+{% if hidden %}<p class="more">{{ hidden }}</p>{% endif %}
+{% endif %}
+{% if unchanged %}<p class="line"><b>{{ unchanged[0] }}</b> {{ unchanged[1] }}</p>{% endif %}
+{% if phone %}<p class="line"><b>{{ t.phone_title }}:</b> {{ phone }}</p>{% endif %}
+{% if limits %}<p class="line limits"><b>{{ c.scope_title }}:</b> {{ limits }}.</p>{% endif %}
+<section class="closing">
+  <div class="recs">
+    <h2>{{ t.recommendations_title }}</h2>
+    <ol>{% for x in recommendations %}<li>{{ x }}</li>{% endfor %}</ol>
+  </div>
+  <div class="sign">{% if service.technician %}<b>{{ service.technician }}</b>{% endif %}<span>{{ t.signature_service }}</span></div>
+</section>
+{% if footer %}<p class="svc-footer">{{ footer }}</p>{% endif %}
+<p class="generated">{{ generated }}</p>
+</div>
+</body>
+</html>

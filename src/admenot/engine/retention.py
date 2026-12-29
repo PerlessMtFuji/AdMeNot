@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import contextlib
 import re
-import shutil
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from admenot.engine.actions.backup import COMPLETE
+from admenot.engine.backups import remove_backup
 from admenot.engine.journal.db import Journal, Order
 from admenot.engine.oplock import DeviceBusy, device_lock
 from admenot.engine.paths import reports_dir
@@ -38,11 +37,6 @@ def _owned_backups(journal: Journal, order: Order) -> set[tuple[str, str]]:
     return found
 
 
-def _remove_backup(path: Path, package: str) -> None:
-    if path.is_dir() and path.parent.name == package and (path / COMPLETE).is_file():
-        shutil.rmtree(path, ignore_errors=True)
-
-
 def delete_order(journal: Journal, order: Order) -> None:
     """Zlecenie z dziennika razem ze zrzutami, protokołem i nieużywanymi gdzie indziej kopiami APK.
     Wołać pod blokadą telefonu (`device_lock`)."""
@@ -56,7 +50,7 @@ def delete_order(journal: Journal, order: Order) -> None:
             (reports_dir() / f"{stem}{suffix}").unlink(missing_ok=True)
     for path, package in owned:
         if path not in shared:
-            _remove_backup(Path(path), package)
+            remove_backup(Path(path), package)
 
 
 def purge(journal: Journal, now: datetime, days: int,

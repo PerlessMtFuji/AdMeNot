@@ -2136,7 +2136,10 @@
          "reason": "no_abi"
         }
        ],
-       "play_installer": true
+       "play_installer": true,
+       "failed_codes": {
+        "INSTALL_FAILED_NO_MATCHING_ABIS": 1
+       }
       },
       "apps_error": null,
       "order": "ZS/2026/0926/01",

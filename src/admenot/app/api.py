@@ -70,7 +70,7 @@ from admenot.app.telemetry_events import (
 )
 from admenot.app.updates import UpdateService, update_view
 from admenot.app.watcher import DeviceWatcher
-from admenot.engine import donate, retention, share, welcome
+from admenot.engine import backups, donate, retention, share, welcome
 from admenot.engine.actions.errors import ActionError
 from admenot.engine.actions.executor import ExecOptions, run_order
 from admenot.engine.actions.executor import resume as resume_steps
@@ -221,6 +221,7 @@ from admenot.engine.workflow import (
     OrderInterrupted,
     OrderResult,
     Runner,
+    clear_backups_after_repair,
     clear_cache_after_repair,
     execute_order,
     plan_order,
@@ -549,6 +550,11 @@ class Api(ExplorerMixin):
         self._explorer_setup(explorer_media, explorer_temp, explorer_clipboard)
         self._clean_screenshots()
         self._purge_old_data()
+        # W tle: folder kopii na wyłączonym dysku sieciowym wstrzymałby otwarcie okna o kilkadziesiąt sekund.
+        if sync_jobs:
+            self._purge_backups(overdue=True)
+        else:
+            threading.Thread(target=self._purge_backups, args=(True,), daemon=True, name="admenot-backup-purge").start()
         # Zegar dobowy: okno bywa otwarte dniami, a kopie po terminie (`transfer_keep_days`) mają
         # zniknąć. Testy (`sync_jobs`) go nie uruchamiają — każdy `Api` zostawiałby wątek do końca procesu.
         if transfer_purge_s and not sync_jobs:
@@ -607,6 +613,19 @@ class Api(ExplorerMixin):
         self._undo_stale_reopens()
         self._purge_transfers()
 
+    def _purge_backups(self, overdue: bool = False) -> None:
+        """Kopie APK usuniętych aplikacji po okresie z ustawień. Przy „od razu po naprawie” kopie znikają
+        z końcem naprawy, a `overdue` (start okna) sprząta te, które wtedy zostały."""
+        days = self._settings.backup_keep_days
+        if days is None or (days == 0 and not overdue):
+            return
+        try:
+            with self._journal() as journal:
+                backups.clear(journal, before=self._now() - timedelta(days=days) if days else None,
+                              on_error=log_exception)
+        except Exception as exc:  # noqa: BLE001 — sprzątanie nie może zablokować okna
+            log_exception(exc)
+
     def _undo_stale_reopens(self) -> None:
         """„Ponów nieudane” przerwane zamknięciem programu oddaje kopii stan sprzed ponowienia. Tylko przy
         starcie okna: później ponowienie czeka na start kopii i nie wolno go cofnąć. Blokada telefonu
@@ -647,6 +666,7 @@ class Api(ExplorerMixin):
 
     def _purge_loop(self, every: float) -> None:
         while not self._purge_stop.wait(every):
+            self._purge_backups()
             self._purge_transfers()
 
     def _transfer_busy(self, serial: str) -> bool:
@@ -1575,7 +1595,10 @@ class Api(ExplorerMixin):
             return None, "disconnected"
         if result.stopped:
             self._emit("exec:stopped", {"order": order.number})
-        clear_cache_after_repair(result, self._settings, default_cache_dir())
+        cache_bytes = clear_cache_after_repair(result, self._settings, default_cache_dir()) or 0
+        cleared = clear_backups_after_repair(journal, result, self._settings) or backups.Cleared(0, 0, 0)
+        cleanup = ({"backups": cleared.deleted, "backups_bytes": cleared.freed_bytes, "cache_bytes": cache_bytes}
+                   if cleared.deleted or cache_bytes else None)
         reminder = False
         if donate.succeeded(result):  # także zlecenie dokończone przez resume
             reminder = donate.note_success(self._now())
@@ -1584,7 +1607,8 @@ class Api(ExplorerMixin):
         debugging = any(a.step["kind"] == "site_permission" and a.status == "done"
                         for a in journal.actions(order.id))
         self._emit("exec:done", {**result_view(result, names, self._lang, manufacturer),
-                                 "donate_reminder": reminder, "firefox_debugging": debugging})
+                                 "donate_reminder": reminder, "firefox_debugging": debugging,
+                                 "cleanup": cleanup})
         return result, "stopped" if result.stopped else None
 
     @_api
@@ -1827,6 +1851,20 @@ class Api(ExplorerMixin):
         freed = clear_cache(path)
         # Pliki zajęte przez inny proces albo trwające pobranie zostają; UI mówi, ile.
         return {"freed_bytes": freed, "left_bytes": cache_size(path)}
+
+    @_api
+    def backup_usage(self) -> dict[str, Any]:
+        with self._journal() as journal:
+            return asdict(backups.usage(journal))
+
+    @_api
+    def clear_backups(self) -> dict[str, Any]:
+        """„Usuń teraz”: kopie wszystkich rozliczonych aplikacji, bez względu na okres z ustawień."""
+        job = self._jobs.current()
+        if job is not None:  # naprawa albo cofanie może właśnie korzystać z kopii
+            raise AppError("busy", job.kind)
+        with self._journal() as journal:
+            return asdict(backups.clear(journal, on_error=log_exception))
 
     @_api
     def reopen_screen(self) -> dict[str, Any]:

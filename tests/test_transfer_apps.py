@@ -304,7 +304,21 @@ def test_consent_refusal_and_known_failures_recorded(env):
     res = env.run(env.plan())
     assert res.failed == {"no_consent": 1, "no_abi": 1}
     assert res.codes == {"INSTALL_FAILED_ABORTED": 1, "INSTALL_FAILED_NO_MATCHING_ABIS": 1}
+    assert res.failed_codes == res.codes
     assert len(env.phone.host_commands) == 2  # znany błąd nie jest ponawiany
+
+
+def test_failed_codes_leave_out_skipped_apps(env):
+    # Kod pominiętej aplikacji zostaje w dzienniku (`codes`), ale to nie jest błąd instalacji.
+    env.add("com.a.one", "Alpha")
+    env.add("com.b.two", "Beta")
+    env.run(env.plan())
+    env.state.app_set("com.a.one", "skipped", "user_restricted", "INSTALL_FAILED_USER_RESTRICTED")
+    env.state.app_set("com.b.two", "failed", "no_space", "INSTALL_FAILED_INSUFFICIENT_STORAGE")
+    res = A._Installer(env.phone, env.plan(), frozenset({"com.a.one", "com.b.two"}), env.state,
+                       lambda _p: None, lambda: False, lambda: None, False)._result()
+    assert res.codes == {"INSTALL_FAILED_USER_RESTRICTED": 1, "INSTALL_FAILED_INSUFFICIENT_STORAGE": 1}
+    assert res.failed_codes == {"INSTALL_FAILED_INSUFFICIENT_STORAGE": 1}
 
 
 def test_unknown_failure_retried_up_to_attempts(env):

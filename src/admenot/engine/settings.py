@@ -33,6 +33,7 @@ THEMES = ("system", "light", "dark")
 SELECT_LEVELS = ("silence", "disable", "remove")  # poziomy akcji (actions/planner.LEVELS)
 APK_MODES = ("ask", "full", "manual")  # co po szybkim skanie: pytać, pełna analiza APK, tryb ręczny
 RETENTION_DAYS = (30, 60, 90, 180, 365)  # okres przechowywania zleceń do wyboru; None = nie usuwaj
+BACKUP_KEEP_CHOICES = (0, 7, 30)  # dni trzymania kopii usuniętych aplikacji; 0 = do końca naprawy, None = razem ze zleceniem
 DEFAULT_RETENTION_DAYS = 60  # RODO: domyślnie ograniczone przechowywanie danych klientów
 TRANSFER_KEEP_DAYS = (3, 7, 14, 30)  # jak długo trzymać kopie przeniesionych danych
 DEST_MODES = ("last", "fixed", "ask")  # folder docelowy kopii z eksploratora: ostatni, stały, pytaj
@@ -42,7 +43,8 @@ KEYS = ("lang", "mode", "adb_path", "backups_dir", "report_pdf_dir", "theme", "m
         "apk_cache_limit_gb", "apk_cache_clear_after_repair", "select_level",
         "check_updates", "dismissed_update", "last_run_version", "retention_days",
         "apk_mode_default", "transfers_dir", "transfer_keep_days", "transfer_apps_default", "verify_copies",
-        "explorer_hidden", "explorer_dest_mode", "explorer_dest_fixed", "report_open")
+        "explorer_hidden", "explorer_dest_mode", "explorer_dest_fixed", "report_open",
+        "backup_keep_days", "report_compact")
 # Klucze zmieniane tylko przez dedykowane funkcje (ostrzeżenie, zgody telemetrii), nigdy z ekranu
 # ustawień: UI nie może podstawić własnego ID instalacji ani „zaakceptować” ostrzeżenia bokiem.
 INTERNAL_KEYS = ("welcome_version", "welcome_at", "telemetry", "telemetry_packages",
@@ -121,6 +123,8 @@ class Settings:
     explorer_dest_mode: str = "last"
     explorer_dest_fixed: str | None = None
     report_open: bool = True
+    report_compact: bool = True  # protokół i raport przeniesienia na jednej stronie A4
+    backup_keep_days: int | None = None  # kopie APK usuniętych aplikacji (engine/backups.py)
 
 
 @dataclass(frozen=True)
@@ -283,7 +287,7 @@ def _valid(key: str, value: Any) -> bool:
         return type(value) is int and value in TRANSFER_KEEP_DAYS
     if key == "explorer_dest_mode":
         return value in DEST_MODES
-    if key in ("transfer_apps_default", "verify_copies", "explorer_hidden", "report_open"):
+    if key in ("transfer_apps_default", "verify_copies", "explorer_hidden", "report_open", "report_compact"):
         return isinstance(value, bool)
     if key == "transfers_dir" and isinstance(value, str) and value.strip():
         return transfers_dir_ok(value.strip())
@@ -323,6 +327,8 @@ def _valid(key: str, value: Any) -> bool:
         return value in APK_MODES
     if key == "retention_days":
         return value is None or (type(value) is int and value in RETENTION_DAYS)
+    if key == "backup_keep_days":
+        return value is None or (type(value) is int and value in BACKUP_KEEP_CHOICES)
     if key == "report_pdf_dir" and isinstance(value, str) and value.strip():
         return archive_dir_ok(value.strip())
     return value is None or (isinstance(value, str) and value.strip() != "")

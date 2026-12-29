@@ -41,7 +41,7 @@
     if (r.state === 'restored') return t('history.restored');
     if (r.state === 'pending') return t('history.pending');
     if (r.state === 'failed') return t('history.failed');
-    return t(`history.level_done.${r.level}`) + (r.backup ? ` · ${t('history.backup')}` : '');
+    return t(`history.level_done.${r.level}`) + (r.backup ? ` · ${t(r.backupGone ? 'history.backup_gone' : 'history.backup')}` : '');
   }
 
   function toggle(pkg: string) {

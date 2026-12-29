@@ -46,6 +46,10 @@ export interface Settings {
   explorer_dest_mode: 'last' | 'fixed' | 'ask';
   explorer_dest_fixed: string | null;
   report_open: boolean;
+  /** Protokół i raport przeniesienia na jednej stronie A4 (bez zrzutów). */
+  report_compact: boolean;
+  /** Po ilu dniach usuwać kopie APK usuniętych aplikacji; 0 = od razu po naprawie, null = razem ze zleceniem. */
+  backup_keep_days: number | null;
   /** Ile telefonów ma zapamiętane „Ostatnio” w eksploratorze (wypełnia most). */
   explorer_recent_phones: number;
 }
@@ -71,6 +75,10 @@ export interface CacheUsage {
 
 /** Wynik „Wyczyść teraz”: zwolnione bajty i to, co zostało (pliki zajęte albo pobranie w toku). */
 export interface CacheCleared { freed_bytes: number; left_bytes: number }
+
+/** Kopie APK usuniętych aplikacji; `removable` — tyle z nich nie jest już potrzebnych żadnemu zleceniu. */
+export interface BackupUsage { count: number; size_bytes: number; removable: number; removable_bytes: number }
+export interface BackupsCleared { deleted: number; freed_bytes: number; kept: number }
 
 export interface EtaView {
   eta_s: number | null;
@@ -313,6 +321,8 @@ export interface OrderResult {
   donate_reminder?: boolean; // brak w starszych nagraniach scenariuszy
   /** Zlecenie zmieniło zgody Firefoxa przez zdalne debugowanie: trzeba je potem wyłączyć. */
   firefox_debugging?: boolean;
+  /** Co usunięto po naprawie według ustawień; null (albo brak w starszych nagraniach) — nic. */
+  cleanup?: { backups: number; backups_bytes: number; cache_bytes: number } | null;
 }
 
 export interface UndoDone {
@@ -359,6 +369,8 @@ export interface HistoryAction {
   manual_undo?: string | null;
   /** Adres strony kanału po udanym cofnięciu (otwiera ją `open_site`); null — nie dotyczy. */
   site_url?: string | null;
+  /** Krok kopii: pliku kopii nie ma już na dysku (folder niedostępny to nie to samo). */
+  backup_gone?: boolean;
 }
 
 export interface HistoryOrder {
@@ -781,6 +793,7 @@ export interface AppsResultView {
   stopped: boolean;
   rows: AppsResultRow[];
   play_installer: boolean;
+  failed_codes?: Record<string, number>; // jak `codes`, bez pominiętych aplikacji
 }
 
 /** Postęp etapu „Aplikacje” (`transfer:apps_progress`). */
@@ -1000,6 +1013,8 @@ export interface Api {
   set_donate_reminders(on: boolean): R<Settings>;
   apk_cache(): R<CacheUsage>;
   clear_apk_cache(): R<CacheCleared>;
+  backup_usage(): R<BackupUsage>;
+  clear_backups(): R<BackupsCleared>;
   list_devices(): R<DevicesPayload>;
   watch_devices(on: boolean): R<{ ok: boolean }>;
   start_scan(serial: string, client: string | null): R<{ job_id: string }>;

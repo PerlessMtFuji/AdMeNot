@@ -80,10 +80,9 @@ def test_rows_device_and_recommendations(journal, photo):
     assert (d.name, d.model, d.android, d.serial, d.security_patch) == (
         "Samsung Galaxy A14", "SM-A145R", "14", "R58", "2026-07-01")
     assert d.imei is None
-    assert p.scope == ScanScope([], True, False, 72.0, 0) and not p.scope.limited
+    assert p.scope == ScanScope([], True, False, 72.0, 0)
     assert p.recommendations == [
         Recommendation("review_left", {"apps": GAME}),
-        Recommendation("removed"),
         Recommendation("disabled"),
         Recommendation("general"),
     ]
@@ -136,7 +135,6 @@ def test_outcomes_from_action_statuses(journal, photo):
                         BOOST: "none", FORECAST: "none", GAME: "none"}
     assert p.recommendations[0] == Recommendation("unfinished",
                                                   {"apps": "com.failed, com.pending"})
-    assert Recommendation("removed") not in p.recommendations
 
 
 def test_order_without_snapshot(journal):
@@ -147,8 +145,7 @@ def test_order_without_snapshot(journal):
                       AppRow(FORECAST, None, None, [], "disable", "done")]
     assert (p.device.name, p.device.model, p.device.android, p.device.serial) == (
         "SM-A145R", "SM-A145R", None, "R58")
-    assert p.recommendations == [Recommendation("removed"), Recommendation("disabled"),
-                                 Recommendation("general")]
+    assert p.recommendations == [Recommendation("disabled"), Recommendation("general")]
 
 
 def test_old_snapshot_photo_path_and_approximate_match(journal, tmp_path, photo):
@@ -188,23 +185,10 @@ def test_incomplete_scan_is_never_a_plain_all_clear(journal, photo):
     assert "com.safe.gap" not in {r.package for r in p.rows}  # safe: liczba w zakresie, nie wiersz
     assert p.rows[2] == AppRow(GAME, None, "review", ["Reklamy"], None, "none",
                                True, ["usagestats"])
-    assert p.scope == ScanScope([10], True, True, 3.0, 1) and p.scope.limited
+    assert p.scope == ScanScope([10], True, True, 3.0, 1)
     assert p.clean_count == 36  # 40 − 3 wiersze − 1 z oceną niepełną
-    assert p.recommendations.index(Recommendation("incomplete_scan")) == 1  # po review_left
-
-
-@pytest.mark.parametrize(("profiles", "gaps", "limited"), [
-    ({"scanned": [0], "present": [0]}, [], False),
-    ({"scanned": [0], "present": None}, [], True),  # listy profili nie udało się odczytać
-    ({"scanned": [0], "present": [0, 10]}, [], True),
-    ({"scanned": [0], "present": [0]}, ["apk"], True),  # luka przy aplikacji ze zlecenia
-])
-def test_incomplete_scan_recommendation(journal, photo, profiles, gaps, limited):
-    snap = snapshot(photo)
-    snap["scope"]["profiles"] = profiles
-    snap["apps"][0] |= {"incomplete": bool(gaps), "gaps": gaps}
-    recs = build_protocol(journal, make_order(journal, snap).id, "pl").recommendations
-    assert (Recommendation("incomplete_scan") in recs) is limited
+    # niepełny zakres mówi o sobie w „Zakresie skanu”, nie w zaleceniach
+    assert [r.key for r in p.recommendations] == ["review_left", "disabled", "general"]
 
 
 @pytest.mark.parametrize(("statuses", "outcome"), [
@@ -306,7 +290,6 @@ def test_manual_protocol_hides_heuristic_verdicts_of_blind_picks(journal, photo,
     boost = next(r for r in p.rows if r.package == BOOST)
     assert (boost.verdict, boost.problems, boost.incomplete) == (None, [], False)
     assert not any(r.key.startswith("review_left") for r in p.recommendations)
-    assert Recommendation("incomplete_scan") not in p.recommendations
     assert journal.scan(order.id)["apps"][0]["verdict"] == "malicious"  # dowody w migawce zostają
     if mode == "partial":  # analiza na żądanie: werdykt widoczny
         forecast = next(r for r in p.rows if r.package == FORECAST)

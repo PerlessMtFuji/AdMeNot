@@ -77,7 +77,17 @@ def fixed_order(capsys) -> str:
     return order.number
 
 
+def test_report_is_one_page_by_default(capsys, edge, data_dir):
+    number = fixed_order(capsys)
+    assert main(["report", "--order", number], host=no_phone()) == 0
+    html = next((data_dir / "AdMeNot" / "reports").glob("*.html")).read_text("utf-8")
+    for text in (number, "Anna Nowak", "com.wlive.forecast", "Wyłączono", "com.clean.pro.boost", "Szkodliwa: bez zmian",
+                 "Podpis serwisanta"):
+        assert text in html, text
+
+
 def test_report_after_fix_without_a_phone(capsys, edge, data_dir):
+    save_settings({"report_compact": False})
     number = fixed_order(capsys)
     phone = no_phone()
     assert main(["report", "--order", number], host=phone) == 0
@@ -160,6 +170,7 @@ def test_report_unreachable_pdf_folder_names_it(capsys, edge, data_dir):
 
 
 def test_report_for_order_from_before_plan_6(capsys, edge, data_dir):
+    save_settings({"report_compact": False})
     with Journal(journal_path(), now=lambda: datetime(2026, 9, 1, 10, 0)) as j:
         order = j.create_order("R58T00TEST", "SM-A145R", None)
         aid = j.add_action(order.id, "com.x", "remove",

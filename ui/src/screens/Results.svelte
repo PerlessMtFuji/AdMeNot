@@ -166,7 +166,7 @@
       </Banner>
     {:else if undoName && s.undoResult?.errors.length}
       <Banner tone="bad" icon="triangle-alert" title={t('summary.undo_app_failed', { name: undoName })}>
-        <ul class="list-disc pl-5 text-sm">{#each s.undoResult.errors as e (e)}<li>{e}</li>{/each}</ul>
+        <ul class="list-disc pl-5 text-sm">{#each s.undoResult.errors as e, i (i)}<li>{e}</li>{/each}</ul>
       </Banner>
     {/if}
     {#if s.scan}
