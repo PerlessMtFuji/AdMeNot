@@ -192,14 +192,3 @@ def test_usage_counts_each_directory_once(journal, tmp_path):
     _order(journal, shared)
     _order(journal, held, status="failed", order_status="failed")
     assert backups.usage(journal) == BackupUsage(2, 2 * SIZE, 1, SIZE)
-
-
-def test_order_has_backup_only_of_a_removed_app(journal, tmp_path):
-    folder, failed = _backup(tmp_path, "1"), _backup(tmp_path, "2", "com.stays")
-    order = _order(journal, folder, extra=[("com.other", "appop", "done")])
-    _step(journal, order, "com.stays", "installed", "failed", installed="0", backup_dir=str(failed))
-    assert backups.order_has_backup(journal, order.id) is True
-    backups.remove_backup(folder, "com.ad")
-    assert backups.order_has_backup(journal, order.id) is False
-    unplugged = _order(journal, tmp_path / "odlaczony" / "dev" / "com.ad" / "7")
-    assert backups.order_has_backup(journal, unplugged.id) is True

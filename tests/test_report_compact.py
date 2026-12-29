@@ -116,7 +116,7 @@ def test_table_gives_the_first_reason_and_an_untouched_threat_its_verdict():
 
 def test_recommendations_are_limited_and_name_three_apps():
     rows = [row(f"com.f{i}", outcome="failed", label=f"Aplikacja {i}") for i in range(5)]
-    recs = [Recommendation("unfinished", {"apps": ", ".join(r.label for r in rows)}), Recommendation("incomplete_scan"),
+    recs = [Recommendation("unfinished", {"apps": ", ".join(r.label for r in rows)}), Recommendation("review_left", {"apps": "x"}),
             Recommendation("disabled"), Recommendation("old_patch", {"date": "2024-01-01"}), Recommendation("general")]
     html = compact(rows=rows, recommendations=recs)
     assert html.count("<li>") == 3
@@ -238,7 +238,7 @@ def worst(count, lang, logo):
         consent=Consent("AB12", GENERATED, GENERATED), phone_checks=[PhoneCheck("site_notifications", "review", site)],
         recommendations=[Recommendation("unfinished", {"apps": ", ".join([wide] * 5)}),
                          Recommendation("review_left", {"apps": ", ".join([wide] * 3)}),
-                         Recommendation("incomplete_scan"), Recommendation("removed"), Recommendation("disabled"),
+                         Recommendation("disabled"),
                          Recommendation("old_patch", {"date": "2020-01-01"}), Recommendation("general")])
     footer = "\n".join(["Warunki gwarancji i reklamacji serwisu, WWWW"] * 12)[:500].ljust(500, "W")
     service = ServiceInfo(wide, f"ul. {wide}", "600 000 000", logo, f"{'biuro' * 8}@example.com", "1234563218",

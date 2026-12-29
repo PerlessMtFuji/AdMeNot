@@ -13,7 +13,6 @@ from typing import Any
 
 from admenot.engine import paths
 from admenot.engine.actions.planner import FIX_LEVEL
-from admenot.engine.backups import order_has_backup
 from admenot.engine.device_checks import SITE_NOTIFICATIONS
 from admenot.engine.journal.db import MAX_REPORT_SCREENSHOTS, Action, Journal, Order, unresolved
 
@@ -55,11 +54,6 @@ class ScanScope:
     low_behavior_data: bool
     usage_window_h: float | None
     incomplete_apps: int  # aplikacje `safe` z oceną niepełną (poza tabelą)
-
-    @property
-    def limited(self) -> bool:
-        return (bool(self.other_profiles) or not self.profiles_known or self.low_behavior_data
-                or self.incomplete_apps > 0)
 
 
 @dataclass(frozen=True)
@@ -206,8 +200,7 @@ def needs_attention(rows: Iterable[AppRow]) -> list[AppRow]:
             if r.outcome in ("none", "undone", "partially_undone") and r.verdict in FLAGGED]
 
 
-def _recommendations(rows: list[AppRow], device: DeviceBlock, created_at: datetime,
-                     scope: ScanScope | None, has_backup: bool) -> list[Recommendation]:
+def _recommendations(rows: list[AppRow], device: DeviceBlock, created_at: datetime) -> list[Recommendation]:
     recs: list[Recommendation] = []
     unfinished = unfinished_rows(rows)
     if unfinished:
@@ -217,12 +210,7 @@ def _recommendations(rows: list[AppRow], device: DeviceBlock, created_at: dateti
         recs.append(Recommendation("review_left_many", {"count": str(len(left))}))
     elif left:
         recs.append(Recommendation("review_left", {"apps": _names(left)}))
-    if (scope is not None and scope.limited) or any(r.incomplete for r in rows):
-        recs.append(Recommendation("incomplete_scan"))
-    done = {r.level for r in rows if r.outcome == "done"}
-    if "remove" in done and has_backup:  # bez kopii nie obiecujemy przywrócenia
-        recs.append(Recommendation("removed"))
-    if "disable" in done:
+    if any(r.level == "disable" and r.outcome == "done" for r in rows):
         recs.append(Recommendation("disabled"))
     if _patch_is_old(device.security_patch, created_at):
         recs.append(Recommendation("old_patch", {"date": device.security_patch or ""}))
@@ -331,7 +319,6 @@ def build_protocol(journal: Journal, order_id: int, lang: str) -> Protocol:
             in_rows = len(scanned) - len(hidden)
             clean = snap["app_count"] - in_rows - incomplete_apps
     return Protocol(order.number, order.created_at, order.client_name, device, rows, clean,
-                    _recommendations(rows, device, order.created_at, scope,
-                                     order_has_backup(journal, order_id)), snap is not None,
+                    _recommendations(rows, device, order.created_at), snap is not None,
                     lang, scope, _screenshots(journal, order_id), consent=_consent(snap),
                     manual=manual, phone_checks=_phone_checks(snap, all_actions))

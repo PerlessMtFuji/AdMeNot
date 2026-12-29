@@ -88,14 +88,6 @@ def remove_backup(path: Path, package: str) -> bool:
     return True
 
 
-def order_has_backup(journal: Journal, order_id: int) -> bool:
-    """Czy istnieje (albo może istnieć, gdy folder jest niedostępny) kopia aplikacji usuniętej w zleceniu."""
-    return any(action.step.get("kind") == "installed" and action.status == "done"
-               and bool(folder := (action.step.get("params") or {}).get("backup_dir"))
-               and backup_state(Path(folder)) != "gone"
-               for action in journal.actions(order_id))
-
-
 def _by_directory(journal: Journal) -> dict[str, list[BackupRef]]:
     found: dict[str, list[BackupRef]] = defaultdict(list)
     for ref in journal.backup_refs():

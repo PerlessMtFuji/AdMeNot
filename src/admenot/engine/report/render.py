@@ -51,9 +51,9 @@ def action_text(row: AppRow, t: dict[str, Any]) -> str:
 def scope_lines(scope: ScanScope | None, t: dict[str, Any], incomplete_rows: int = 0) -> list[str]:
     """Ograniczenia zakresu skanu — protokół nie mówi „bez uwag” ponad nie (audyt, rozdz. 4).
 
-    `incomplete_rows` to liczba wierszy tabeli z `incomplete=True` — bez tej linii headline i
-    zalecenie „incomplete_scan” mogłyby wskazywać na sekcję, której nie ma na stronie (brak
-    zapisu skanu = brak migawki = ten parametr nie ma znaczenia, więc `None` wciąż daje `[]`).
+    `incomplete_rows` to liczba wierszy tabeli z `incomplete=True` — bez tej linii headline mógłby
+    wskazywać na sekcję, której nie ma na stronie (brak zapisu skanu = brak migawki = ten parametr
+    nie ma znaczenia, więc `None` wciąż daje `[]`).
     """
     if scope is None:
         return []

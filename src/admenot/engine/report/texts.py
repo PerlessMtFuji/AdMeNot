@@ -89,11 +89,6 @@ TEXTS: dict[str, dict[str, Any]] = {
                            "Jeśli ich nie używasz, odinstaluj je.",
             "review_left_many": "Aplikacje oznaczone wyżej (razem: {count}): jeśli ich nie "
                                 "używasz, odinstaluj je.",
-            "incomplete_scan": "Skan nie objął wszystkiego (patrz „Zakres skanu”). Jeśli reklamy "
-                               "albo inne objawy wrócą, przynieś telefon ponownie — najlepiej "
-                               "zaraz po ich wystąpieniu.",
-            "removed": "Kopie usuniętych aplikacji są przechowywane w serwisie. "
-                       "W razie potrzeby można je przywrócić.",
             "disabled": "Wyłączone aplikacje zostały na telefonie, ale nie działają. "
                         "Nie włączaj ich ponownie.",
             "old_patch": "Ostatnie poprawki zabezpieczeń pochodzą z {date}. "
@@ -223,11 +218,6 @@ TEXTS: dict[str, dict[str, Any]] = {
                            "If you do not use them, uninstall them.",
             "review_left_many": "Apps marked above ({count} in total): if you do not use them, "
                                 "uninstall them.",
-            "incomplete_scan": "The scan did not cover everything (see “Scope of the scan”). "
-                               "If ads or other symptoms come back, bring the phone back — "
-                               "ideally right after they appear.",
-            "removed": "Copies of the removed apps are kept by the service "
-                       "and can be restored if needed.",
             "disabled": "Disabled apps are still on the phone but do not run. "
                         "Do not enable them again.",
             "old_patch": "The latest security patch is from {date}. "
